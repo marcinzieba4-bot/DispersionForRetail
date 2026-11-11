@@ -2219,6 +2219,60 @@ is what the sector sleeve is diversifying, not a standalone replacement:
 at matched vol (k=1.5, 15.8%) it earns 13.7% against the full combo's
 18.9% at 14.6% vol.
 
+### Luck or edge? (`results/luck.txt`)
+
+`scripts/run_luck.py`, on line S (k=1). Monthly t-statistic of the excess
+return: 5.1 over 236 months.
+
+**Placebo regimes** (same on-fraction, random months, 2000 draws; cycle
+P&L Sharpe, 1x, ex cash): the correlation-gated book 0.74 vs a placebo
+median of 0.13 and 95th percentile 0.42 (p < 0.001; with 6-cycle blocks
+permuted to keep the regimes' persistence, median 0.18, 95th 0.49,
+p = 0.002). The SPY 200d filter on the sector basket: 1.03 vs placebo
+median 0.66, 95th 0.85 (p = 0.001; the unfiltered basket is 0.75). The
+TLT 200d filter: 0.56 vs placebo 0.17, 95th 0.37 (p = 0.001; buy and
+hold 0.21). The TLT straddle's IV-rank filter: 0.28 vs placebo median
+0.38 (p = 0.76): the filter has no information, the always-on straddle
+has the higher ex-cash Sharpe (0.50), and its apparent benefit in the
+with-cash tables was only the halved exposure. Use the straddle without
+the filter (the combo is unchanged: 18.8% / 1.23 vs 18.9% / 1.26).
+
+**Trimming**: without the best 3 / 5 / 10 / 20 months the combo is 16.6%
+/ 15.5% / 13.4% / 9.7% CAGR at Sharpe 1.19 / 1.15 / 1.03 / 0.81; without
+2020 it is 17.4% / 1.24; without 2020, 2013 and 2026 it is 15.0% / 1.09;
+without 2023-2026 it is 17.4% / 1.16. No single stretch carries it.
+
+**Deflated Sharpe** (Bailey and Lopez de Prado) for a search of N
+strategies over 236 months: the hurdle Sharpe that the best of N noise
+strategies would reach is 0.36 (N=10), 0.57 (N=100), 0.73 (N=1000); the
+probability that the observed 1.26 exceeds it is 0.997 at N=100 and
+0.984 at N=1000. This project tried on the order of 100 distinct books.
+
+**The premia behind each sleeve are documented, not discovered here**:
+time-series momentum / trend following in equities and bonds (the 200d
+rule), cross-sectional sector momentum, the index-versus-single-name
+correlation risk premium (the reason index options are rich relative to
+single names), the earnings-announcement volatility premium (event
+selling), and the Treasury variance risk premium (the TLT straddle).
+Sleeve Sharpes at 1x ex cash: sector trend 0.77 (t = 3.4), book 0.67
+(t = 3.0), TLT trend 0.26 (t = 1.2), straddle 0.64 (t = 2.8). The
+combination's Sharpe of 1.26 comes from their low correlation, which is
+structural (trend, correlation premium, duration, bond vol are different
+risks), not from a parameter.
+
+**What is still path-dependent**: the edge is concentrated in correlation
+spikes (2008, 2011, 2020) and the calm years in between earn 12-14% at
+Sharpe 0.8-1.2 (2013-2019); the TLT leg had a 2007-2020 bond bull behind
+it and its 2022 escape is one event; the correlation thresholds were set
+on this sample (they survive both halves and the placebo, which is the
+strongest evidence available short of live data); and the vol-selling
+pieces were tested through two vol regimes only. Verdict: the sources
+are edges with long records, the gates add information beyond chance at
+p < 0.01, and the result survives trimming and the multiple-testing
+hurdle; the size of the edge is overstated by the search, the
+in-sample thresholds and the model's fills, which is why the realistic
+expectation is two-thirds of the table.
+
 ### Are the numbers real? A critical check (read this before trading)
 
 Three things were measured rather than assumed (`results/live_*.csv`,
