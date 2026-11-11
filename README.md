@@ -37,6 +37,102 @@ scripts/run_realistic.py most realistic tastytrade cost model, full risk stats a
 tests/                   16 tests: BS/delta targets, strike picks, sizing, rails, hedge, limit walk, engine accounting
 ```
 
+## Executive summary: what works, the strategy, its profile
+
+Read this first; everything below it is the research trail (hundreds of
+variants, most of which failed) that led here. Details and caveats:
+"Critical review of the sector-ETF combo", "Institutional execution",
+"Account size, and life without portfolio margin".
+
+**What did not work** (all on VolVue IVs, real Cboe index legs, 2007-2026):
+the spec's call dispersion book (no gross edge even at zero cost, once
+the index call is priced off real SPX option returns); unconditional
+dispersion of any kind; short index calls as income; stops on hedged
+option sleeves; vol targeting and drawdown breakers on this book; long
+single-name or TLT vol; buying momentum through calls; dip-only trading
+at leverage; fitted regime weights (no out-of-sample value).
+
+**What works** is four sleeves whose edges are conditional, combined because
+their cycle P&Ls are close to uncorrelated (sector basket vs book -0.06,
+vs TLT -0.23, book vs TLT -0.18):
+
+1. **Equity trend sleeve**: the 3 of 9 SPDR sector ETFs with the highest
+   12-1 return, equal weight, held only while SPY is above its 200-day
+   average, 15% trailing stop, rebalanced every third Friday. The 200-day
+   filter is what removes 2008; the sector pick is incidental (top 3, top
+   4, with or without each sector's own trend all land within 0.04 Sharpe).
+2. **Regime option book** (the dispersion that survived): short SPY 25d
+   put + long single-name 25d puts, split delta-hedged weekly, only when
+   the 5-day basket implied correlation (solved from the top-30 names' IVs
+   vs SPY's) is above its trailing-2-year 75th percentile, lagged a day;
+   short SPY 30d call + long single-name 30d calls only when basket
+   correlation is below 0.30 and VIX below 20; short straddles on names
+   with front-month event IV always. Cash otherwise. The logic: index
+   options carry a correlation premium that single-name options do not,
+   and it is only worth being on the other side of it when correlation is
+   extreme in either direction.
+3. **TLT trend sleeve**: long TLT (as /ZB futures or deep calls) while above
+   its 200-day average: negatively correlated with the other two, pays in
+   2008 and 2020, and the filter keeps 2022 flat.
+4. **TLT short straddle**, delta-hedged weekly, only while TLT 30-day IV is
+   above its 1-year median: a thin (0.5 vol point) premium that is worth
+   2 points of CAGR and 0.1 of Sharpe at the book level.
+
+**Sizing (k=1)**: sector basket 100% of equity, book 3.75x, TLT 38%,
+straddle 75% of equity notional; portfolio-margin account, bills as
+collateral, usage 37% in a normal month and 79% at the peak. k=0.75 and
+k=1.25 scale everything together; Sharpe and Calmar are flat in k.
+
+**Profile** (retail tastytrade costs, realistic fills, vol-path marks, 2007-2026):
+
+| | k=0.75 | k=1 | k=1.25 |
+|---|---|---|---|
+| CAGR | +14.5% | +18.9% | +23.3% |
+| vol | 10.9% | 14.6% | 18.3% |
+| Sharpe / Sortino | 1.30 / 1.36 | 1.26 / 1.31 | 1.24 / 1.31 |
+| max drawdown, daily / month-end | -19.2% / -11.4% | -25.6% / -15.4% | -32.0% / -19.3% |
+| Calmar | 0.76 | 0.74 | 0.73 |
+| worst month / worst 3m / worst 12m | -11.2% / -9.8% / -6.1% | -14.7% / -13.1% / -8.3% | -18.2% / -16.3% / -10.4% |
+| VaR95 / CVaR95 (monthly) | -4.1% / -6.1% | -5.5% / -8.1% | -6.9% / -10.1% |
+| positive months / longest drawdown | 67% / 495 days | 67% / 496 days | 66% / 496 days |
+| beta / corr / down-beta to SPY | 0.30 / 0.42 / 0.11 | 0.40 / 0.42 / 0.14 | 0.50 / 0.42 / 0.18 |
+| PM usage median / peak | 28% / 60% | 37% / 79% | 47% / 99% |
+
+Yearly at k=1: 2007 +13, 2008 +6, 2009 +24, 2010 +18, 2011 +18, 2012 +12,
+2013 +42, 2014 +10, 2015 -3, 2016 +9, 2017 +32, 2018 0, 2019 +19, 2020
++49, 2021 +35, 2022 +5, 2023 +32, 2024 +19, 2025 +12, 2026 +32.
+
+**Behaviour against SPY** (k=1, monthly): up-capture 0.80, down-capture
+0.21. In SPY up months +2.7% (79% hit); in SPY down months -0.8%; in
+months SPY falls more than 5%, -1.6% (SPY -7.9%); while SPY is more than
+10% below its high, +1.4%/month (69% hit); more than 20% below, +1.6%
+(68% hit); in SPY's ten worst months, +0.6%. Peak-to-trough episodes:
+
+| SPY drawdown | SPY | book over the same window | worst point in the window |
+|---|---|---|---|
+| GFC, Oct 2007 - Mar 2009 | -55% | +10% | -3% |
+| flash crash, Apr - Jul 2010 | -16% | -17% | -17% |
+| 2011, Apr - Oct | -19% | +3% | -18% |
+| 2015-16, May - Feb | -13% | -4% | -13% |
+| Q4 2018 | -19% | -2% | -12% |
+| Covid, Feb 19 - Mar 23 2020 | -34% | -15% | -25% |
+| 2022, Jan - Oct | -24% | +4% | -3% |
+| 2025 tariffs, Feb - Apr | -19% | -10% | -12% |
+
+The shape: a slow bear (2008, 2022) is the book's best environment,
+because the trend filter has taken the equity sleeve out, TLT is on, and
+the correlation gate has the put wing earning the post-spike decay. A
+fast crash from a calm market (2010, Covid, 2025) is its worst, because
+the basket is still in (SPY was above its 200-day at entry) and the book
+takes its intra-cycle mark loss before the regime switches. Drawdowns are
+short and V-shaped (496 days at the longest, which is the 2015-16 grind),
+which is also why vol targeting and breakers hurt it.
+
+**Honest expectation** (see the critical review): CAGR 14-16% at Sharpe
+0.9-1.1 with a drawdown near 25-30% at k=1, after the survivorship of a
+long search, in-sample correlation thresholds, and fills that remain
+unverified on the single-name legs.
+
 ## Quick start
 
 ```bash
