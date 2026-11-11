@@ -1,0 +1,43 @@
+
+=== no-sector combo k=1.0: book 3.8x TLT 38% straddle 75% ===
+cagr=+9.8%  vol=10.6%  sharpe=0.93  sortino=1.12  maxdd=-19.2%  calmar=0.51  maxdd_monthly=-14.7%  calmar_monthly=0.66  beta=-0.05  worst_month=-14.7%
+  sortino=1.12 mdd_me=-14.7% worst_3m=-13.1% worst_12m=-9.2% VaR95=-2.8% CVaR95=-5.5% skew=+0.64 pos_m=60% dd_days=833 corr_spy=-0.07 down_beta=-0.07 sh2h=1.05 | PM usage med=34% max=79%
+  yearly: 2007=+13% 2008=+11% 2009=+2% 2010=+12% 2011=+26% 2012=+8% 2013=+1% 2014=+10% 2015=+1% 2016=+6% 2017=+17% 2018=+1% 2019=+2% 2020=+31% 2021=+6% 2022=+6% 2023=+13% 2024=+4% 2025=+8% 2026=+19%
+  crises: GFC_2008=+10%(spy -36%) Aug2011=+27%(spy -15%) Feb2018_volmageddon=-3%(spy -5%) Q4_2018=+8%(spy -14%) Covid_2020=+5%(spy -23%) Bear_2022=+7%(spy -19%) Apr2025_tariffs=-0%(spy -1%)
+
+=== no-sector combo k=1.5: book 5.6x TLT 56% straddle 112% ===
+cagr=+13.7%  vol=15.8%  sharpe=0.89  sortino=1.07  maxdd=-27.5%  calmar=0.50  maxdd_monthly=-21.6%  calmar_monthly=0.64  beta=-0.08  worst_month=-21.6%
+  sortino=1.07 mdd_me=-21.6% worst_3m=-19.5% worst_12m=-13.7% VaR95=-4.5% CVaR95=-8.1% skew=+0.73 pos_m=60% dd_days=897 corr_spy=-0.07 down_beta=-0.11 sh2h=0.97 | PM usage med=52% max=119%
+  yearly: 2007=+18% 2008=+15% 2009=+3% 2010=+19% 2011=+41% 2012=+12% 2013=+1% 2014=+15% 2015=+1% 2016=+8% 2017=+25% 2018=-0% 2019=+3% 2020=+48% 2021=+9% 2022=+8% 2023=+17% 2024=+3% 2025=+9% 2026=+28%
+  crises: GFC_2008=+14%(spy -36%) Aug2011=+42%(spy -15%) Feb2018_volmageddon=-5%(spy -5%) Q4_2018=+12%(spy -14%) Covid_2020=+8%(spy -23%) Bear_2022=+10%(spy -19%) Apr2025_tariffs=-1%(spy -1%)
+
+=== no-sector combo k=2.0: book 7.5x TLT 75% straddle 150% ===
+cagr=+17.6%  vol=21.1%  sharpe=0.87  sortino=1.06  maxdd=-35.0%  calmar=0.50  maxdd_monthly=-28.1%  calmar_monthly=0.63  beta=-0.10  worst_month=-28.1%
+  sortino=1.06 mdd_me=-28.1% worst_3m=-25.7% worst_12m=-18.1% VaR95=-6.2% CVaR95=-10.8% skew=+0.82 pos_m=59% dd_days=938 corr_spy=-0.07 down_beta=-0.15 sh2h=0.93 | PM usage med=69% max=159%
+  yearly: 2007=+22% 2008=+19% 2009=+4% 2010=+25% 2011=+58% 2012=+16% 2013=+1% 2014=+20% 2015=+1% 2016=+10% 2017=+34% 2018=-1% 2019=+2% 2020=+67% 2021=+11% 2022=+9% 2023=+21% 2024=+2% 2025=+11% 2026=+37%
+  crises: GFC_2008=+18%(spy -36%) Aug2011=+58%(spy -15%) Feb2018_volmageddon=-7%(spy -5%) Q4_2018=+17%(spy -14%) Covid_2020=+11%(spy -23%) Bear_2022=+13%(spy -19%) Apr2025_tariffs=-1%(spy -1%)
+
+=== no-sector combo k=2.5: book 9.4x TLT 94% straddle 188% ===
+cagr=+21.4%  vol=26.5%  sharpe=0.86  sortino=1.07  maxdd=-41.9%  calmar=0.51  maxdd_monthly=-34.3%  calmar_monthly=0.62  beta=-0.13  worst_month=-34.3%
+  sortino=1.07 mdd_me=-34.3% worst_3m=-31.7% worst_12m=-22.5% VaR95=-7.7% CVaR95=-13.4% skew=+0.90 pos_m=59% dd_days=938 corr_spy=-0.08 down_beta=-0.20 sh2h=0.91 | PM usage med=86% max=199%
+  yearly: 2007=+26% 2008=+23% 2009=+5% 2010=+32% 2011=+76% 2012=+20% 2013=+1% 2014=+26% 2015=+1% 2016=+12% 2017=+44% 2018=-3% 2019=+2% 2020=+87% 2021=+13% 2022=+11% 2023=+25% 2024=+0% 2025=+12% 2026=+46%
+  crises: GFC_2008=+22%(spy -36%) Aug2011=+76%(spy -15%) Feb2018_volmageddon=-8%(spy -5%) Q4_2018=+21%(spy -14%) Covid_2020=+13%(spy -23%) Bear_2022=+15%(spy -19%) Apr2025_tariffs=-1%(spy -1%)
+
+=== behaviour by SPY state (monthly, k=1) ===
+SPY up months            n=156 combo mean=+0.68% median=+0.59% hit=61% | spy mean=+3.43%
+SPY down months          n= 79 combo mean=+1.10% median=+0.42% hit=59% | spy mean=-3.86%
+SPY down > 5%            n= 24 combo mean=+1.59% median=+1.27% hit=62% | spy mean=-7.89%
+SPY in drawdown > 10%    n= 61 combo mean=+1.49% median=+0.83% hit=66% | spy mean=-0.42%
+SPY in drawdown > 20%    n= 28 combo mean=+1.26% median=+0.45% hit=68% | spy mean=-1.40%
+up-capture=0.20 down-capture=-0.29
+
+=== SPY drawdown episodes (k=1) ===
+GFC          2007-10-09..2009-03-09: SPY -55% | book +15%, worst point in window -3%
+2010 flash   2010-04-23..2010-07-02: SPY -16% | book +4%, worst point in window -2%
+2011         2011-04-29..2011-10-03: SPY -19% | book +23%, worst point in window -1%
+2015-16      2015-05-21..2016-02-11: SPY -13% | book +3%, worst point in window -9%
+Q4 2018      2018-09-20..2018-12-24: SPY -19% | book +5%, worst point in window -2%
+Covid        2020-02-19..2020-03-23: SPY -34% | book +1%, worst point in window -10%
+2022         2022-01-03..2022-10-12: SPY -24% | book +7%, worst point in window -2%
+2025 tariffs 2025-02-19..2025-04-08: SPY -19% | book -3%, worst point in window -5%
+DONE

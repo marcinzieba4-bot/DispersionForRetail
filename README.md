@@ -2172,6 +2172,53 @@ assume mid-based fills on normal days for both; the institutional
 advantage is mainly in stress months, which is where the model already
 charges double spreads on dip fills only.
 
+### The combo without the sector sleeve (`results/profile_nosector.txt`)
+
+`scripts/run_profile_nosector.py`. Book 3.75x + TLT(200d) 38% + TLT
+straddle 75% at k=1, scaled; no equity sleeve. Retail costs, vol-path
+marks, cash yield; PM usage = book stress x1.5 + TLT 4% + straddle 10.5%.
+
+| | k=1 | k=1.5 | k=2 | k=2.5 |
+|---|---|---|---|---|
+| CAGR | +9.8% | +13.7% | +17.6% | +21.4% |
+| vol | 10.6% | 15.8% | 21.1% | 26.5% |
+| Sharpe / Sortino | 0.93 / 1.12 | 0.89 / 1.07 | 0.87 / 1.06 | 0.86 / 1.07 |
+| maxDD daily / month-end | -19.2% / -14.7% | -27.5% / -21.6% | -35.0% / -28.1% | -41.9% / -34.3% |
+| Calmar | 0.51 | 0.50 | 0.50 | 0.51 |
+| worst month / 12m | -14.7% / -9.2% | -21.6% / -13.7% | -28.1% / -18.1% | -34.3% / -22.5% |
+| CVaR95 monthly | -5.5% | -8.1% | -10.8% | -13.4% |
+| skew / positive months / longest DD | +0.64 / 60% / 833 d | +0.73 / 60% / 897 d | +0.82 / 59% / 938 d | +0.90 / 59% / 938 d |
+| beta / corr / down-beta to SPY | -0.05 / -0.07 / -0.07 | -0.08 / -0.07 / -0.11 | -0.10 / -0.07 / -0.15 | -0.13 / -0.08 / -0.20 |
+| PM usage median / peak | 34% / 79% | 52% / 119% | 69% / 159% | 86% / 199% |
+
+Yearly at k=1: 2007 +13, 2008 +11, 2009 +2, 2010 +12, 2011 +26, 2012 +8,
+2013 +1, 2014 +10, 2015 +1, 2016 +6, 2017 +17, 2018 +1, 2019 +2, 2020
++31, 2021 +6, 2022 +6, 2023 +13, 2024 +4, 2025 +8, 2026 +19. Monthly
+behaviour at k=1: SPY up months +0.7% (61% hit), SPY down months +1.1%
+(59% hit), SPY down more than 5% +1.6%, SPY more than 10% below its high
++1.5%/month, more than 20% below +1.3%; up-capture 0.20, down-capture
+-0.29 (it makes money when SPY falls).
+
+| SPY drawdown | SPY | no-sector book | worst point in window |
+|---|---|---|---|
+| GFC, Oct 2007 - Mar 2009 | -55% | +15% | -3% |
+| flash crash 2010 | -16% | +4% | -2% |
+| 2011 | -19% | +23% | -1% |
+| 2015-16 | -13% | +3% | -9% |
+| Q4 2018 | -19% | +5% | -2% |
+| Covid 2020 | -34% | +1% | -10% |
+| 2022 | -24% | +7% | -2% |
+| 2025 tariffs | -19% | -3% | -5% |
+
+Without the equity sleeve the book is a crisis-alpha vehicle: positive
+in every SPY drawdown episode but 2025, zero beta, positive skew, but
+its return comes in lumps (2011, 2020, 2026) around long flat years
+(2009, 2013, 2015, 2018-19: +1 to +2%), so the drawdowns are long
+(833 days) rather than deep, and the Sharpe is 0.9 instead of 1.26. It
+is what the sector sleeve is diversifying, not a standalone replacement:
+at matched vol (k=1.5, 15.8%) it earns 13.7% against the full combo's
+18.9% at 14.6% vol.
+
 ### Are the numbers real? A critical check (read this before trading)
 
 Three things were measured rather than assumed (`results/live_*.csv`,
