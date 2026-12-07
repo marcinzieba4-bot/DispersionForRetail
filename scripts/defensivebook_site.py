@@ -8,19 +8,17 @@ st = P["stats"]
 CSS = """
 <style>
 /* layout: factsheet; one column of 72ch text blocks with full-width chart panels and tables */
-:root{--bg:#f6f7f9;--panel:#ffffff;--ink:#17202a;--ink2:#5b6672;--line:#dde2e8;--accent:#257de0;--book:#257de0;--spy:#f47230;--tlt:#00b894;--str:#f2a600;--cash:#8a94a0;--pos:#008a17;--neg:#ec4647;--warn:#d28e05;--font:'Inter',system-ui,sans-serif;--head:'Space Grotesk','Inter',system-ui,sans-serif}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#10151b;--panel:#171e26;--ink:#e8edf2;--ink2:#9aa6b2;--line:#2a333d;--accent:#338ced;--book:#338ced;--spy:#e76624;--tlt:#00a888;--str:#d28e05;--cash:#6f7a86;--pos:#0aac23;--neg:#eb6263;--warn:#d28e05;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#10151b;--panel:#171e26;--ink:#e8edf2;--ink2:#9aa6b2;--line:#2a333d;--accent:#338ced;--book:#338ced;--spy:#e76624;--tlt:#00a888;--str:#d28e05;--cash:#6f7a86;--pos:#0aac23;--neg:#eb6263;--warn:#d28e05;color-scheme:dark}
+:root{color-scheme:light;--bg:#ffffff;--panel:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--line:rgba(11,11,11,0.12);--accent:#257de0;--book:#257de0;--spy:#f47230;--tlt:#00b894;--str:#f2a600;--cash:#8a94a0;--pos:#008a17;--neg:#ec4647;--warn:#d28e05;--font:'IBM Plex Sans',system-ui,sans-serif;--head:'IBM Plex Sans',system-ui,sans-serif;--mono:'IBM Plex Mono',monospace}
 body{background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.5;margin:0}
 .wrap{max-width:1080px;margin:0 auto;padding-block:28px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 h1,h2,h3{font-family:var(--head);text-wrap:balance;line-height:1.15;margin:0}
-h1{font-size:2rem;font-weight:700}h2{font-size:1.35rem;margin-top:2.4rem;margin-bottom:.8rem}h3{font-size:1.05rem;margin:1.2rem 0 .5rem}
+h1{font-size:30px;font-weight:700;letter-spacing:-0.01em}h2{font-size:1.35rem;margin-top:2.4rem;margin-bottom:.8rem}h3{font-size:1.05rem;margin:1.2rem 0 .5rem}
 p,li{max-width:72ch}
 .eyebrow{font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);margin-bottom:.4rem}
 .lede{font-size:1.05rem;color:var(--ink2);max-width:72ch}
 .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 .tile{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px;min-width:0}
-.tile .k{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}.tile .v{font-family:var(--head);font-size:1.5rem;font-weight:600;font-variant-numeric:tabular-nums}.tile .s{font-size:.78rem;color:var(--ink2)}
+.tile .k{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}.tile .v{font-family:var(--head);font-size:1.5rem;font-weight:700;font-variant-numeric:tabular-nums}.tile .s{font-size:.78rem;color:var(--ink2)}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px 16px;margin:12px 0;min-width:0}
 .chart{position:relative;height:320px;max-width:100%}.chart.sm{height:220px}
 table{border-collapse:collapse;width:100%;font-size:.86rem;font-variant-numeric:tabular-nums}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}th{color:var(--ink2);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.04em}
@@ -38,7 +36,7 @@ ul{padding-left:1.2rem}
 a{color:var(--accent)}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
 </style>"""
-FONTS = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap">'
+FONTS = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">'
 CHARTJS = '<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>'
 def pct(v, d=1, sign=True):
     if v is None: return "–"
@@ -82,11 +80,10 @@ contrib_years = sorted(P["contrib_by_year"]); cb = P["contrib_by_year"]
 data_js = json.dumps(dict(curve=P["curve"], contrib=dict(years=contrib_years, **{k: [cb[y][k] for y in contrib_years] for k in ("sector", "book", "tlt", "straddle", "cash")})))
 iv = S["iv"]; bk = S["book"]
 onoff = lambda b: '<span class="pill on">ON</span>' if b else '<span class="pill off">OFF</span>'
-page = f"""<title>DefensiveBook</title>
-<meta name="claude:viewport-fit-sides" content="cover">
+page = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>DefensiveBook — ZembiHF</title></head><body>
 {FONTS}{CSS}{CHARTJS}
 <div class="wrap">
-<div class="eyebrow">zembihf.xyz · TradFi · strategy</div>
+<div class="eyebrow"><a href="/">ZembiHF</a> · <a href="/strategies/">Strategies</a> · TradFI · <a href="/Strategies/DefensiveBook/status/">current status →</a></div>
 <h1>DefensiveBook</h1>
 <p class="lede">A four-sleeve book that earns in trends and in correlation spikes and steps aside in between: sector trend, a correlation-gated index-vs-single-name option book, trend-filtered Treasuries and a hedged Treasury straddle. Backtest {st['start']} to {st['end']}, VolVue implied vols, real Cboe index legs, tastytrade costs, portfolio margin. Data as of {P['generated']}.</p>
 
@@ -157,6 +154,7 @@ function build(){{
 build();
 try{{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',build);new MutationObserver(build).observe(document.documentElement,{{attributes:true,attributeFilter:['data-theme']}});}}catch(e){{}}
 </script>
+<script src="/strategy-desk.js" defer></script></body></html>
 """
 (SITE / "DefensiveBook.html").write_text(page)
 # ---------- status block ----------
@@ -169,11 +167,10 @@ bt = S["backtest"]; live_book = bt.get("legs_source") == "live monthly run"; bpe
 perf_rows = "".join(f"<tr><td>{k}</td><td><b>{pct(bperf.get(k), 2) if live_book else '–'}</b></td><td>{pct(v['sector_sleeve'], 2)}</td><td>{pct(v['tlt_sleeve'], 2)}</td><td>{pct(v['spy'], 2)}</td><td>{pct(v['tlt'], 2)}</td></tr>" for k, v in ls.items())
 perf_note = (f"Whole-book figures are from the monthly production run through {bt['last_run']} (option book and straddle marked at the day's implied vols, price sleeves from ETF prices)." if live_book else
              f"Price-based sleeves are marked live from ETF prices. The option book and the straddle are marked at each monthly production run, which needs the VolVue implied-vol feed; the last full run is {bt['last_run']} (2026 year-to-date through that run {bt['ytd_2026']:+.1f}%). Whole-book MTD/QTD/YTD appear once the run is current.")
-status = f"""<title>DefensiveBook status</title>
-<meta name="claude:viewport-fit-sides" content="cover">
+status = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>DefensiveBook status — ZembiHF</title></head><body>
 {FONTS}{CSS}
 <div class="wrap">
-<div class="eyebrow">ImpliedVolPremia · TradFi · DefensiveBook</div>
+<div class="eyebrow"><a href="/">ZembiHF</a> · <a href="/strategies/">Strategies</a> · TradFI · <a href="/Strategies/DefensiveBook/">strategy page →</a></div>
 <h1>DefensiveBook — what is on now</h1>
 <p class="lede">Signals as of {S['asof']}. Last rebalance {S['last_cycle']}; next third Friday {S['next_cycle']}. Correlation source: {iv['source']}.</p>
 
@@ -215,6 +212,7 @@ status = f"""<title>DefensiveBook status</title>
 <li>A correlation spike (percentile above 0.75) is the trigger that would move the book to its crisis posture: put wing on, call wing off.</li>
 </ul>
 </div>
+<script src="/strategy-desk.js" defer></script></body></html>
 """
 (SITE / "DefensiveBook_status.html").write_text(status)
 print("written", (SITE / "DefensiveBook.html").stat().st_size, (SITE / "DefensiveBook_status.html").stat().st_size)
