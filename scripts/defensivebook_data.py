@@ -4,7 +4,6 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np, pandas as pd
 from dispersion.backtest import metrics
-from dispersion.backtest.engine import third_fridays
 from dispersion.data import rates as R
 from dispersion.data.paths import RESULTS, CACHE
 ROOT = Path(__file__).resolve().parents[1]; SITE = ROOT / "site" / "data"; SITE.mkdir(parents=True, exist_ok=True)
@@ -15,10 +14,45 @@ px = yf.download(TICK, start="2004-01-01", progress=False, auto_adjust=True)["Cl
 px.to_csv(CACHE / "live_prices.csv")
 spy = px["SPY"]; tlt = px["TLT"]; sec = px[[t for t in TICK if t.startswith("XL")]]
 # ---------------- page data from the stored legs (line S, k=1, vol-path marks) ----------------
-V = pd.read_csv(RESULTS / "volpath_legs_VOLVUE.csv", index_col=0, parse_dates=True); days = V.index; book = V["book_volpath"]
-S3 = pd.read_csv(RESULTS / "sector_etf_legs_VOLVUE.csv", index_col=0, parse_dates=True).reindex(days).ffill().fillna(0.0)["sector mom top3, SPY>200d, trail 15%"]
-TLTl = pd.read_csv(RESULTS / "hedge_etf_legs_VOLVUE.csv", index_col=0, parse_dates=True).reindex(days).ffill().fillna(0.0)["TLT trend 200d"]
-STR = pd.read_csv(RESULTS / "tlt_straddle_legs_VOLVUE.csv", index_col=0, parse_dates=True).reindex(days).ffill().fillna(0.0)["short straddle, hedge W"]   # always-on (the IV-rank filter failed the placebo)
+LIVE = SITE / "live_legs.csv"
+if LIVE.exists():
+    V = pd.read_csv(LIVE, index_col=0, parse_dates=True); days = V.index; book = V["book_volpath"]; STR = V["straddle"]; legs_source = "live monthly run"
+else:
+    V = pd.read_csv(RESULTS / "volpath_legs_VOLVUE.csv", index_col=0, parse_dates=True); days = V.index; book = V["book_volpath"]
+    STR = pd.read_csv(RESULTS / "tlt_straddle_legs_VOLVUE.csv", index_col=0, parse_dates=True).reindex(days).ffill().fillna(0.0)["short straddle, hedge W"]; legs_source = "stored backtest"
+# price-based sleeves rebuilt from the fresh prices over the same days (so they extend to the latest date)
+from dispersion.momentum import momentum_leg  # noqa (import kept for parity)
+def etf_trend_leg(s, trend=200, trail=0.15, cost_bp=2e-4, notional=1e6):
+    cyc = third_fridays(s.index); pnl = pd.Series(np.nan, index=s.index); pnl.iloc[0] = 0.0; run = 0.0; ma = s.rolling(trend).mean()
+    for a, b in zip(cyc[:-1], cyc[1:]):
+        if a < pd.Timestamp("2007-01-01"): continue
+        if float(s.loc[a]) < float(ma.loc[a]): pnl.loc[a:b] = run; continue
+        seg = s.loc[a:b] / float(s.loc[a]); val = seg.copy(); hi = 1.0; dead = False
+        for i in range(1, len(seg)):
+            if dead: val.iloc[i] = val.iloc[i - 1]; continue
+            p0 = float(seg.iloc[i - 1]); hi = max(hi, p0)
+            if i >= 2 and p0 <= hi * (1 - trail): dead = True
+        path = notional * (val - 1.0) - notional * cost_bp * 2; pnl.loc[a:b] = run + path.values; run += float(path.iloc[-1])
+    return pnl.ffill().fillna(0.0)
+def sector_leg(sec, spy, n=3, trend=200, trail=0.15, cost_bp=2e-4, notional=1e6):
+    cyc = third_fridays(sec.index); pnl = pd.Series(np.nan, index=sec.index); pnl.iloc[0] = 0.0; run = 0.0; ma = spy.rolling(trend).mean(); prev = {}
+    for a, b in zip(cyc[:-1], cyc[1:]):
+        i = sec.index.get_loc(a)
+        if i < 260 or a < pd.Timestamp("2007-01-01") or float(spy.loc[a]) < float(ma.loc[a]): pnl.loc[a:b] = run; prev = {}; continue
+        r = (sec.iloc[i - 21] / sec.iloc[i - 252] - 1).dropna(); names = r.nlargest(n).index.tolist(); w = 1.0 / n
+        seg = sec.loc[a:b, names] / sec.loc[a, names]; val = seg.copy()
+        for t in names:
+            hi = 1.0; dead = False
+            for j in range(1, len(seg)):
+                if dead: val.iloc[j, val.columns.get_loc(t)] = val.iloc[j - 1][t]; continue
+                p0 = float(seg.iloc[j - 1][t]); hi = max(hi, p0)
+                if j >= 2 and p0 <= hi * (1 - trail): dead = True
+        turn = sum(abs(w - prev.get(t, 0.0)) for t in names) + sum(v for t, v in prev.items() if t not in names)
+        path = notional * ((val * w).sum(axis=1) - 1.0) - notional * turn * cost_bp; pnl.loc[a:b] = run + path.values; run += float(path.iloc[-1]); prev = {t: w for t in names}
+    return pnl.ffill().fillna(0.0)
+from dispersion.backtest.engine import third_fridays
+S3 = sector_leg(sec.reindex(px.index).ffill(), spy).reindex(days).ffill().fillna(0.0)
+TLTl = etf_trend_leg(tlt).reindex(days).ffill().fillna(0.0)
 comp = pd.read_csv(RESULTS / "volpath_legs_VOLVUE.csv", index_col=0, parse_dates=True)
 rf = R.fedfunds_daily(days); cash_acc = (1 + rf / 252.0).cumprod()
 ent = list(pd.read_csv(RESULTS / "regime_sleeves_VOLVUE.csv", index_col=0, parse_dates=True).index) + [days[-1]]
@@ -69,7 +103,7 @@ sleeves_alone = {}
 for n, (w, p) in W.items():
     ea, _ = equity({n: (w, p)}); sa = metrics.summary(ea, spy_d); sleeves_alone[n] = dict(cagr=round(sa["cagr"] * 100, 1), sharpe=round(sa["sharpe"], 2), maxdd=round(sa["maxdd"] * 100, 1), beta=round(sa.get("beta", 0), 2))
     ew, _ = equity({m: W[m] for m in W if m != n}); sw = metrics.summary(ew, spy_d); sleeves_alone[n]["without_cagr"] = round(sw["cagr"] * 100, 1); sleeves_alone[n]["without_sharpe"] = round(sw["sharpe"], 2); sleeves_alone[n]["without_maxdd"] = round(sw["maxdd"] * 100, 1)
-page = dict(generated=dt.date.today().isoformat(), stats=stats, monthly=tbl, yearly=yearly, spy_yearly=spy_yearly, contrib_by_year=cy, equity_episodes=eq_ep, bond_episodes=bd_ep, conditional=cond, curve=curve, sleeves=sleeves_alone)
+page = dict(generated=dt.date.today().isoformat(), legs_source=legs_source, stats=stats, monthly=tbl, yearly=yearly, spy_yearly=spy_yearly, contrib_by_year=cy, equity_episodes=eq_ep, bond_episodes=bd_ep, conditional=cond, curve=curve, sleeves=sleeves_alone)
 json.dump(page, open(SITE / "defensivebook.json", "w"))
 print("page data: cagr", stats["cagr"], "sharpe", stats["sharpe"], "maxdd", stats["maxdd"], "months", stats["months"])
 # ---------------- live status ----------------
@@ -93,8 +127,11 @@ live = {}
 for k, (a, b) in periods.items():
     a2 = max(a, last_tf) if k.startswith("cycle") else a
     live[k] = dict(sector_sleeve=round(basket_ret(max(a, last_tf), b) * 100, 2), tlt_sleeve=round((ret(tlt, max(a, last_tf), b) if tlt_on_entry else 0.0) * 100 * 0.375, 2), spy=round(ret(spy, a, b) * 100, 2), tlt=round(ret(tlt, a, b) * 100, 2))
-# backtest-to-date figures for the book (last full run)
-bt_ytd = float(e.loc[:"2026-12-31"].iloc[-1] / e.loc[:"2025-12-31"].iloc[-1] - 1); bt_q4 = float(e.iloc[-1] / e.loc[:"2026-09-30"].iloc[-1] - 1)
+# whole-book figures from the equity path (live when live legs exist, else through the last stored run)
+def eret(a, b):
+    ea = e.loc[:a]; eb = e.loc[:b]; return float(eb.iloc[-1] / ea.iloc[-1] - 1) if len(ea) and len(eb) else float("nan")
+book_perf = {k: round(eret(a, b) * 100, 2) for k, (a, b) in periods.items()}
+bt_ytd = eret(pd.Timestamp(today.year - 1, 12, 31), today); bt_q4 = eret(pd.Timestamp(today.year, 3 * ((today.month - 1) // 3) + 1, 1) - pd.Timedelta(days=1), today)
 # correlation gate: VolVue basket implied correlation when the key works, else Cboe COR1M (0.92 correlated with it) as the proxy
 status_iv = {}
 try:
@@ -121,6 +158,6 @@ status = dict(asof=today.strftime("%Y-%m-%d"), last_cycle=last_tf.strftime("%Y-%
               sectors=dict(rank_now=[(t, round(float(v) * 100, 1)) for t, v in rank.items()], held=top3 if spy_on_entry else [], top3_now=rank.index[:3].tolist()),
               tlt=dict(px=round(float(tlt.iloc[-1]), 2), ma200=round(float(ma_tlt.iloc[-1]), 2), above=bool(tlt.iloc[-1] > ma_tlt.iloc[-1]), dist_pct=round(float(tlt.iloc[-1] / ma_tlt.iloc[-1] - 1) * 100, 1), on_at_entry=tlt_on_entry),
               iv=status_iv, book=dict(put_wing_on=hi_on, call_wing_on=lo_on, event_selling="always on", straddle="always on (weekly hedge)", put_wing_gap_pct=round((status_iv["bcor_pct_2y"] - 0.75) * 100, 1), call_wing_corr_gap=round((0.30 - status_iv["bcor_5d"]), 3), call_wing_vix_gap=round(20 - status_iv["vix_5d"], 1)),
-              live_sleeves=live, backtest=dict(last_run=days[-1].strftime("%Y-%m-%d"), ytd_2026=round(bt_ytd * 100, 1), q4_2026_to_last_run=round(bt_q4 * 100, 1), yearly_2026=yearly.get("2026")))
+              live_sleeves=live, backtest=dict(last_run=days[-1].strftime("%Y-%m-%d"), legs_source=legs_source, ytd_2026=round(bt_ytd * 100, 1), q4_2026_to_last_run=round(bt_q4 * 100, 1), yearly_2026=yearly.get("2026"), book_perf=book_perf))
 json.dump(status, open(SITE / "status.json", "w"), indent=1)
 print(json.dumps(status, indent=1)[:3000])

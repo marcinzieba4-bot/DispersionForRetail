@@ -165,7 +165,10 @@ g_pct = iv["bcor_pct_2y"]; g_vix = iv["vix_5d"]
 def gauge(val, lo, hi, thr):
     w = max(0, min(100, (val - lo) / (hi - lo) * 100)); t = max(0, min(100, (thr - lo) / (hi - lo) * 100))
     return f'<div class="gauge"><i style="width:{w:.0f}%"></i><b style="left:{t:.0f}%"></b></div>'
-live_rows = "".join(f"<tr><td>{k}</td><td>{pct(v['sector_sleeve'], 2)}</td><td>{pct(v['tlt_sleeve'], 2)}</td><td>{pct(v['spy'], 2)}</td><td>{pct(v['tlt'], 2)}</td></tr>" for k, v in ls.items())
+bt = S["backtest"]; live_book = bt.get("legs_source") == "live monthly run"; bperf = bt.get("book_perf", {})
+perf_rows = "".join(f"<tr><td>{k}</td><td><b>{pct(bperf.get(k), 2) if live_book else '–'}</b></td><td>{pct(v['sector_sleeve'], 2)}</td><td>{pct(v['tlt_sleeve'], 2)}</td><td>{pct(v['spy'], 2)}</td><td>{pct(v['tlt'], 2)}</td></tr>" for k, v in ls.items())
+perf_note = (f"Whole-book figures are from the monthly production run through {bt['last_run']} (option book and straddle marked at the day's implied vols, price sleeves from ETF prices)." if live_book else
+             f"Price-based sleeves are marked live from ETF prices. The option book and the straddle are marked at each monthly production run, which needs the VolVue implied-vol feed; the last full run is {bt['last_run']} (2026 year-to-date through that run {bt['ytd_2026']:+.1f}%). Whole-book MTD/QTD/YTD appear once the run is current.")
 status = f"""<title>DefensiveBook status</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 {FONTS}{CSS}
@@ -201,8 +204,8 @@ status = f"""<title>DefensiveBook status</title>
 </div>
 
 <h2>Performance</h2>
-<div class="panel"><div class="tscroll"><table><thead><tr><th>Period</th><th>Sector sleeve</th><th>TLT sleeve</th><th>SPY</th><th>TLT</th></tr></thead><tbody>{live_rows}</tbody></table></div>
-<p class="note">Price-based sleeves are marked live from ETF prices (both are in cash this cycle, hence 0.0). The option book and the straddle are marked at each monthly run: last full run {S['backtest']['last_run']}, 2026 year-to-date through that run {S['backtest']['ytd_2026']:+.1f}%, Q4 to that run {S['backtest']['q4_2026_to_last_run']:+.1f}%. Full-book MTD/QTD/YTD updates after the next run.</p></div>
+<div class="panel"><div class="tscroll"><table><thead><tr><th>Period</th><th>DefensiveBook (k=1)</th><th>Sector sleeve</th><th>TLT sleeve</th><th>SPY</th><th>TLT</th></tr></thead><tbody>{perf_rows}</tbody></table></div>
+<p class="note">{perf_note}</p></div>
 
 <h2>What's next</h2>
 <ul>

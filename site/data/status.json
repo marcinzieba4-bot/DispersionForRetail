@@ -2136,8 +2136,15 @@
  },
  "backtest": {
   "last_run": "2026-10-02",
+  "legs_source": "stored backtest",
   "ytd_2026": 30.5,
   "q4_2026_to_last_run": 1.9,
-  "yearly_2026": 30.5
+  "yearly_2026": 30.5,
+  "book_perf": {
+   "cycle (since 2026-11-20)": 0.0,
+   "MTD": 0.0,
+   "QTD": 1.9,
+   "YTD": 30.51
+  }
  }
 }
