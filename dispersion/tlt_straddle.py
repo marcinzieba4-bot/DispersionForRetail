@@ -9,10 +9,12 @@ from .backtest.engine import third_fridays
 
 def tlt_option_leg(px: pd.Series, iv: pd.Series, rf: pd.Series, side=-1, structure="straddle", delta=25, hedge="W",
                    band=0.01, notional=1e6, half_spread=0.015, hedge_bp=1e-4, mask: pd.Series | None = None,
-                   iv_mult=1.0, start="2007-01-01", vol_path=False):
+                   iv_mult=1.0, start="2007-01-01", vol_path=False, open_last=False):
     """side -1 = short the structure. structure: straddle (ATM) | strangle (delta-bucket wings). hedge: None|'W'|'D'|'band'.
     mask: optional daily bool, cycle skipped when False at entry. Returns daily P&L on `notional` (additive) and diagnostics."""
     days = px.index; cyc = third_fridays(days); cyc = cyc[cyc >= pd.Timestamp(start)]
+    if open_last and days[-1] > cyc[-1]:
+        cyc = cyc.append(pd.DatetimeIndex([days[-1]]))
     pnl = pd.Series(np.nan, index=days); pnl.iloc[0] = 0.0; run = 0.0; diag = []
     ivd = iv.reindex(days).ffill(limit=5)
     for a, b in zip(cyc[:-1], cyc[1:]):

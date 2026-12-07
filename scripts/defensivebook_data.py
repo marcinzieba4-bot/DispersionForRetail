@@ -23,7 +23,8 @@ else:
 # price-based sleeves rebuilt from the fresh prices over the same days (so they extend to the latest date)
 from dispersion.momentum import momentum_leg  # noqa (import kept for parity)
 def etf_trend_leg(s, trend=200, trail=0.15, cost_bp=2e-4, notional=1e6):
-    cyc = third_fridays(s.index); pnl = pd.Series(np.nan, index=s.index); pnl.iloc[0] = 0.0; run = 0.0; ma = s.rolling(trend).mean()
+    cyc = third_fridays(s.index); cyc = cyc.append(pd.DatetimeIndex([s.index[-1]])) if s.index[-1] > cyc[-1] else cyc
+    pnl = pd.Series(np.nan, index=s.index); pnl.iloc[0] = 0.0; run = 0.0; ma = s.rolling(trend).mean()
     for a, b in zip(cyc[:-1], cyc[1:]):
         if a < pd.Timestamp("2007-01-01"): continue
         if float(s.loc[a]) < float(ma.loc[a]): pnl.loc[a:b] = run; continue
@@ -35,7 +36,8 @@ def etf_trend_leg(s, trend=200, trail=0.15, cost_bp=2e-4, notional=1e6):
         path = notional * (val - 1.0) - notional * cost_bp * 2; pnl.loc[a:b] = run + path.values; run += float(path.iloc[-1])
     return pnl.ffill().fillna(0.0)
 def sector_leg(sec, spy, n=3, trend=200, trail=0.15, cost_bp=2e-4, notional=1e6):
-    cyc = third_fridays(sec.index); pnl = pd.Series(np.nan, index=sec.index); pnl.iloc[0] = 0.0; run = 0.0; ma = spy.rolling(trend).mean(); prev = {}
+    cyc = third_fridays(sec.index); cyc = cyc.append(pd.DatetimeIndex([sec.index[-1]])) if sec.index[-1] > cyc[-1] else cyc
+    pnl = pd.Series(np.nan, index=sec.index); pnl.iloc[0] = 0.0; run = 0.0; ma = spy.rolling(trend).mean(); prev = {}
     for a, b in zip(cyc[:-1], cyc[1:]):
         i = sec.index.get_loc(a)
         if i < 260 or a < pd.Timestamp("2007-01-01") or float(spy.loc[a]) < float(ma.loc[a]): pnl.loc[a:b] = run; prev = {}; continue
@@ -55,7 +57,7 @@ S3 = sector_leg(sec.reindex(px.index).ffill(), spy).reindex(days).ffill().fillna
 TLTl = etf_trend_leg(tlt).reindex(days).ffill().fillna(0.0)
 comp = pd.read_csv(RESULTS / "volpath_legs_VOLVUE.csv", index_col=0, parse_dates=True)
 rf = R.fedfunds_daily(days); cash_acc = (1 + rf / 252.0).cumprod()
-ent = list(pd.read_csv(RESULTS / "regime_sleeves_VOLVUE.csv", index_col=0, parse_dates=True).index) + [days[-1]]
+ent = list(third_fridays(days)); ent = [d for d in ent if d >= days[0]] + ([days[-1]] if days[-1] > third_fridays(days)[-1] else [])
 W = {"sector": (1.0, S3), "book": (3.75, book), "tlt": (0.375, TLTl), "straddle": (0.75, STR)}
 def equity(parts, k=1.0):
     """contrib: {sleeve: {cycle end -> $ increment over the cycle}}"""
@@ -135,6 +137,14 @@ bt_ytd = eret(pd.Timestamp(today.year - 1, 12, 31), today); bt_q4 = eret(pd.Time
 # correlation gate: VolVue basket implied correlation when the key works, else Cboe COR1M (0.92 correlated with it) as the proxy
 status_iv = {}
 try:
+    sigp = pd.read_parquet(RESULTS / "regime_signals.parquet")
+    if (today - sigp.index[-1]).days > 10: raise RuntimeError("production signals stale: %s" % sigp.index[-1].date())
+    bcor = sigp.bcor.dropna(); vix = sigp.spy_iv.dropna() * 100; src = "basket implied correlation from the production run (VolVue archive + alphaquery), through %s" % sigp.index[-1].date()
+    raise StopIteration
+except StopIteration:
+    pass
+except Exception as ex0:
+  try:
     from dispersion.data import volvue
     from dispersion.signals import basket_implied_corr
     MEGA = ["AAPL", "MSFT", "NVDA", "AMZN", "META", "GOOGL", "AVGO", "TSLA", "BRK.B", "JPM", "LLY", "V", "XOM", "UNH", "MA", "COST", "HD", "PG", "JNJ", "ABBV", "NFLX", "BAC", "CRM", "ORCL", "AMD", "WMT", "KO", "CVX", "MRK", "PEP"]
@@ -143,10 +153,10 @@ try:
     names = [t for t in MEGA if t in pan.columns]
     bcor = pd.Series({dd: basket_implied_corr(pan.loc[dd, names], float(pan.loc[dd, "SPY"])) for dd in pan.index}).dropna(); src = "VolVue basket implied correlation (%d names)" % len(names)
     vix = pan["SPY"] * 100
-except Exception as ex:
+  except Exception as ex:
     def cboe(name):
         c = pd.read_csv(CACHE / f"cboe_{name}.csv"); c["DATE"] = pd.to_datetime(c["DATE"]); return c.set_index("DATE")["CLOSE"].astype(float)
-    bcor = cboe("COR1M") / 100.0; vix = cboe("VIX"); src = "Cboe COR1M (proxy: VolVue key unavailable, %s)" % str(ex)[:60]
+    bcor = cboe("COR1M") / 100.0; vix = cboe("VIX"); src = "Cboe COR1M (proxy: %s; %s)" % (str(ex0)[:50], str(ex)[:40])
 b5 = bcor.rolling(5).mean(); bp = b5.rolling(504, min_periods=250).rank(pct=True); v5 = vix.rolling(5).mean()
 status_iv = dict(source=src, date=bcor.index[-1].strftime("%Y-%m-%d"), bcor=round(float(bcor.iloc[-1]), 3), bcor_5d=round(float(b5.iloc[-1]), 3), bcor_pct_2y=round(float(bp.iloc[-1]), 3),
                  bcor_75pct_threshold=round(float(b5.rolling(504, min_periods=250).quantile(0.75).iloc[-1]), 3), bcor_2y_median=round(float(b5.rolling(504, min_periods=250).median().iloc[-1]), 3),

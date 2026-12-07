@@ -98,6 +98,8 @@ class Backtest:
         self.me = cyc[(cyc >= pd.Timestamp(cfg.start))]
         if cfg.end:
             self.me = self.me[self.me <= pd.Timestamp(cfg.end)]
+        if cfg.open_last_cycle and len(self.me) and self.spy.index[-1] > self.me[-1]:
+            self.me = self.me.append(pd.DatetimeIndex([self.spy.index[-1]]))   # current cycle, marked to the latest close
         self.rf = R.fedfunds_daily(self.spy.index) if cfg.cash_yield else pd.Series(0.0, index=self.spy.index)
         self.q = None
         if cfg.dividends:

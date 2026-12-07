@@ -46,7 +46,7 @@ b = sig.bcor.rolling(5).mean(); v = sig.vix.rolling(5).mean(); bp = b.rolling(50
 HI = (bp > 0.75).shift(1).fillna(False); LO = ((b < 0.30) & (v < 0.20)).shift(1).fillna(False)
 print("signals through", sig.index[-1].date(), "| corr pct %.2f, corr %.3f, vix %.1f | put wing %s, call wing %s" % (bp.iloc[-1], b.iloc[-1], v.iloc[-1], bool(HI.iloc[-1]), bool(LO.iloc[-1])))
 # 3. sleeves through the latest date
-base = dict(cycle="third_friday", dividends=True, fixed_notional=True, equity=1e6, cash_yield=False, costs=config.REALISTIC_SPY, hedge_scope="split", vol_path_marks=True)
+base = dict(cycle="third_friday", dividends=True, fixed_notional=True, equity=1e6, cash_yield=False, costs=config.REALISTIC_SPY, hedge_scope="split", vol_path_marks=True, open_last_cycle=True)
 SL = {"PW": (dict(index_legs=(("RXM", +1, 1.0), ("BXMD", +1, 1.0)), singles_structure="put", short_wing_delta=None, single_put_iv_mult=1.05, trade_mask=HI), uni),
       "CO": (dict(index_leg="BXMD", singles_structure="vertical", short_wing_delta=None, trade_mask=LO), uni),
       "EV": (dict(index_notional_scale=0.0, singles_structure="straddle", singles_sign=-1, term_filter="event_only", n_names=100, hedge_scope="book"), uni100)}
@@ -58,7 +58,7 @@ days = legs["PW"].index; book = sum(legs.values())
 tlt_px = uni.close_adj["TLT"] if "TLT" in uni.close_adj.columns else pd.read_csv(CACHE / "live_prices.csv", index_col=0, parse_dates=True)["TLT"]
 tlt_px = tlt_px.reindex(days).ffill()
 tiv = iv.field_panel("iv_mean_30")["TLT"].dropna() / 100.0
-straddle, _ = tlt_option_leg(tlt_px, tiv, R.fedfunds_daily(days), side=-1, hedge="W", vol_path=True)
+straddle, _ = tlt_option_leg(tlt_px, tiv, R.fedfunds_daily(days), side=-1, hedge="W", vol_path=True, open_last=True)
 out = pd.DataFrame({"book_volpath": book, **{f"{k}_volpath": s for k, s in legs.items()}, "straddle": straddle.reindex(days).ffill().fillna(0.0)})
 out.to_csv(SITE / "live_legs.csv"); print("live legs written through", days[-1].date())
 # 4. pages (+ deploy)
