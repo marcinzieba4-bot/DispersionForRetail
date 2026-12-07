@@ -3,7 +3,7 @@
  "last_cycle": "2026-11-20",
  "next_cycle": "2026-12-18",
  "spy": {
-  "px": 723.54,
+  "px": 723.98,
   "ma200": 732.62,
   "above": false,
   "dist_pct": -1.2,
@@ -56,10 +56,10 @@
   ]
  },
  "tlt": {
-  "px": 80.45,
+  "px": 80.36,
   "ma200": 82.37,
   "above": false,
-  "dist_pct": -2.3,
+  "dist_pct": -2.4,
   "on_at_entry": false
  },
  "iv": {
@@ -2112,26 +2112,26 @@
   "cycle (since 2026-11-20)": {
    "sector_sleeve": 0.0,
    "tlt_sleeve": 0.0,
-   "spy": 4.89,
-   "tlt": -1.23
+   "spy": 4.95,
+   "tlt": -1.34
   },
   "MTD": {
    "sector_sleeve": 0.0,
    "tlt_sleeve": 0.0,
-   "spy": -1.28,
-   "tlt": -1.3
+   "spy": -1.22,
+   "tlt": -1.41
   },
   "QTD": {
    "sector_sleeve": 0.0,
    "tlt_sleeve": 0.0,
-   "spy": -5.13,
-   "tlt": 4.29
+   "spy": -5.07,
+   "tlt": 4.17
   },
   "YTD": {
    "sector_sleeve": 0.0,
    "tlt_sleeve": 0.0,
-   "spy": 6.93,
-   "tlt": -4.08
+   "spy": 7.0,
+   "tlt": -4.18
   }
  },
  "backtest": {
@@ -2145,6 +2145,18 @@
    "MTD": -1.58,
    "QTD": -6.1,
    "YTD": 23.63
-  }
+  },
+  "disp_perf": {
+   "cycle (since 2026-11-20)": -1.53,
+   "MTD": -1.4,
+   "QTD": 1.17,
+   "YTD": 24.36
+  },
+  "wing_cycle_pct": {
+   "PW": 0.0,
+   "CO": 0.0,
+   "EV": -1.67
+  },
+  "disp_ytd": 24.4
  }
 }

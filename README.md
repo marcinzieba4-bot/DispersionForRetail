@@ -2443,13 +2443,27 @@ un-rebalanced drift; loss-scaled sizing; index wings nearer than ~2-delta.
 
 ## Website pages (zembihf.xyz, DefensiveBook)
 
-`site/DefensiveBook.html` is the strategy page (sleeves, equity curve,
-monthly returns, risk statistics, equity- and bond-selloff behaviour) and
-`site/DefensiveBook_status.html` the main-page block (what the logic has on
-now, indicators watched, period performance, next steps). Both are
-self-contained HTML (Chart.js from cdnjs, Google Fonts) and are rebuilt by
-`python scripts/defensivebook_data.py` (page data from the stored backtest
-legs plus live prices and the correlation gate; VolVue basket correlation
-when the API key works, Cboe COR1M as the proxy otherwise) followed by
-`python scripts/defensivebook_site.py`. Run both after each monthly backtest
-run to refresh MTD/QTD/YTD and the regime readings.
+Three pages, rendered by `python scripts/defensivebook_site.py` from
+`site/data/{defensivebook,dispersion,status}.json` (written by
+`python scripts/defensivebook_data.py`):
+
+- `/Strategies/DefensiveBook/` — the full book: sleeves and what each brings,
+  log equity and drawdown, contribution by sleeve and year, monthly table,
+  risk statistics, equity- and bond-selloff behaviour, evidence.
+- `/Strategies/DefensiveBook/dispersion/` — the dispersion sleeve alone at its
+  in-book sizing (3.75x equity notional, cash yield on the equity): the three
+  wings and their gates, the same statistics, monthly table, P&L chart,
+  contribution by wing, selloff tables, and what is on now.
+- `/Strategies/DefensiveBook/status/` — what is on now, the gate gauges,
+  cycle/MTD/QTD/YTD for the book and the dispersion sleeve, what's next.
+
+`python scripts/deploy_site.py` uploads them, rewrites the main-page card and
+the strategies listing, and verifies through the CDN. The main page is a
+Next.js static export: the card has to be rewritten identically in the
+server HTML, the React payload embedded in `index.html` and `index.txt`,
+otherwise React restores the old card on hydration (the "flip back on
+refresh" seen before). The listing page carried four orphan payload scripts
+that threw on every load; they are stripped. HTML and JSON go up with
+`max-age=60` and every deploy invalidates `/*`. `--dry-run` writes the
+files to `DEPLOY_DRY_DIR` instead of S3; `--no-verify` skips the CDN check.
+`python scripts/monthly_run.py --deploy` runs the whole chain.

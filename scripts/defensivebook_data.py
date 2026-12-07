@@ -68,44 +68,53 @@ def equity(parts, k=1.0):
             q = p.loc[a:b]; add = k * w * E / 1e6 * (q - q.iloc[0]); seg = seg + add; contrib[n][b] = float(add.iloc[-1])
         out.loc[a:b] = seg.values; E = float(seg.iloc[-1])
     return out.ffill(), contrib
-e, contrib = equity(W)
-st = metrics.summary(e, spy.reindex(days).ffill())
-mr = metrics.monthly_returns(e); spy_d = spy.reindex(days).ffill(); sm = metrics.monthly_returns(spy_d); tlt_d = tlt.reindex(days).ffill(); tm = metrics.monthly_returns(tlt_d)
-# monthly table year x month
-tbl = {}
-for d, v in mr.items():
-    tbl.setdefault(str(d.year), {})[d.month] = round(float(v) * 100, 2)
-yearly = {str(k): round(float(v) * 100, 1) for k, v in metrics.yearly(e).items()}
-spy_yearly = {str(k): round(float(v) * 100, 1) for k, v in metrics.yearly(spy_d).items()}
-# sleeve contribution per year (in % of start-of-year equity, approximate: sum of daily contributions / equity at year start)
-cy = {}
-for yr in sorted(set(days.year)):
-    e0 = float(e[e.index.year == yr].iloc[0]); row = {}
-    for n in list(W) + ["cash"]:
-        row[n] = round(sum(v for b, v in contrib[n].items() if b.year == yr) / e0 * 100, 1)
-    cy[str(yr)] = row
-# drawdown episodes
-def episode(a, b):
-    s0, s1 = spy_d.loc[:a].iloc[-1], spy_d.loc[:b].iloc[-1]; t0, t1 = tlt_d.loc[:a].iloc[-1], tlt_d.loc[:b].iloc[-1]; q0 = e.loc[:a].iloc[-1]; seg = e.loc[a:b]
-    return dict(spy=round((s1 / s0 - 1) * 100, 1), tlt=round((t1 / t0 - 1) * 100, 1), book=round((seg.iloc[-1] / q0 - 1) * 100, 1), worst=round((seg.min() / q0 - 1) * 100, 1))
 EQ = [("GFC", "2007-10-09", "2009-03-09"), ("Flash crash 2010", "2010-04-23", "2010-07-02"), ("Debt ceiling 2011", "2011-04-29", "2011-10-03"), ("2015-16", "2015-05-21", "2016-02-11"), ("Q4 2018", "2018-09-20", "2018-12-24"), ("Covid 2020", "2020-02-19", "2020-03-23"), ("Bear 2022", "2022-01-03", "2022-10-12"), ("Tariffs 2025", "2025-02-19", "2025-04-08")]
 BD = [("Taper tantrum 2013", "2013-05-01", "2013-12-31"), ("Rates up 2016-18", "2016-07-08", "2018-10-05"), ("Bond bear 2020-23", "2020-08-04", "2023-10-19"), ("2022 calendar year", "2022-01-03", "2022-12-30"), ("Autumn 2023", "2023-07-19", "2023-10-19")]
-eq_ep = [dict(name=n, start=a, end=b, **episode(a, b)) for n, a, b in EQ]; bd_ep = [dict(name=n, start=a, end=b, **episode(a, b)) for n, a, b in BD]
-j = mr.index.intersection(sm.index).intersection(tm.index)
-cond = {}
-for name, m in (("SPY up months", sm[j] > 0), ("SPY down months", sm[j] < 0), ("SPY down >5%", sm[j] < -0.05), ("TLT up months", tm[j] > 0), ("TLT down months", tm[j] < 0), ("TLT down >3%", tm[j] < -0.03), ("Both SPY and TLT down", (sm[j] < 0) & (tm[j] < 0))):
-    x = mr[j][m.values]; cond[name] = dict(n=int(len(x)), book=round(float(x.mean()) * 100, 2), hit=round(float((x > 0).mean()) * 100), spy=round(float(sm[j][m.values].mean()) * 100, 2), tlt=round(float(tm[j][m.values].mean()) * 100, 2))
-# curves (weekly sampled to keep the page small) and drawdown
-wk = e.resample("W-FRI").last().dropna(); spy_w = spy_d.resample("W-FRI").last().reindex(wk.index).ffill(); tlt_w = tlt_d.resample("W-FRI").last().reindex(wk.index).ffill()
-curve = dict(dates=[d.strftime("%Y-%m-%d") for d in wk.index], book=[round(float(v / wk.iloc[0]) * 100, 2) for v in wk], spy=[round(float(v / spy_w.iloc[0]) * 100, 2) for v in spy_w], tlt=[round(float(v / tlt_w.iloc[0]) * 100, 2) for v in tlt_w],
-             book_dd=[round(float(v) * 100, 2) for v in (wk / wk.cummax() - 1)], spy_dd=[round(float(v) * 100, 2) for v in (spy_w / spy_w.cummax() - 1)])
-stats = {k: (round(float(v) * 100, 2) if k in ("cagr", "vol", "maxdd", "maxdd_monthly", "worst_month", "best_month", "var95_m", "cvar95_m", "worst_3m", "worst_12m", "pct_pos_months", "avg_in_spy_down_m", "avg_in_spy_worst10") else round(float(v), 3)) for k, v in st.items() if k != "months"}
-stats["sharpe_2h"] = round(float(metrics.second_half(e)["sharpe"]), 2); stats["months"] = int(st["months"]); stats["start"] = days[0].strftime("%Y-%m-%d"); stats["end"] = days[-1].strftime("%Y-%m-%d")
+spy_d = spy.reindex(days).ffill(); tlt_d = tlt.reindex(days).ffill(); sm = metrics.monthly_returns(spy_d); tm = metrics.monthly_returns(tlt_d)
+spy_yearly = {str(k): round(float(v) * 100, 1) for k, v in metrics.yearly(spy_d).items()}
+def analyse(e, contrib, parts):
+    """Everything the page needs for one equity path: stats, monthly table, yearly, per-part contribution, selloff episodes, conditional table, weekly curves."""
+    st = metrics.summary(e, spy_d); mr = metrics.monthly_returns(e)
+    tbl = {}
+    for d, v in mr.items():
+        tbl.setdefault(str(d.year), {})[d.month] = round(float(v) * 100, 2)
+    yearly = {str(k): round(float(v) * 100, 1) for k, v in metrics.yearly(e).items()}
+    cy = {}
+    for yr in sorted(set(days.year)):
+        e0 = float(e[e.index.year == yr].iloc[0]); cy[str(yr)] = {n: round(sum(v for b, v in contrib[n].items() if b.year == yr) / e0 * 100, 1) for n in list(parts) + ["cash"]}
+    def episode(a, b):
+        s0, s1 = spy_d.loc[:a].iloc[-1], spy_d.loc[:b].iloc[-1]; t0, t1 = tlt_d.loc[:a].iloc[-1], tlt_d.loc[:b].iloc[-1]; q0 = e.loc[:a].iloc[-1]; seg = e.loc[a:b]
+        return dict(spy=round((s1 / s0 - 1) * 100, 1), tlt=round((t1 / t0 - 1) * 100, 1), book=round((seg.iloc[-1] / q0 - 1) * 100, 1), worst=round((seg.min() / q0 - 1) * 100, 1))
+    eq_ep = [dict(name=n, start=a, end=b, **episode(a, b)) for n, a, b in EQ]; bd_ep = [dict(name=n, start=a, end=b, **episode(a, b)) for n, a, b in BD]
+    j = mr.index.intersection(sm.index).intersection(tm.index); cond = {}
+    for name, m in (("SPY up months", sm[j] > 0), ("SPY down months", sm[j] < 0), ("SPY down >5%", sm[j] < -0.05), ("TLT up months", tm[j] > 0), ("TLT down months", tm[j] < 0), ("TLT down >3%", tm[j] < -0.03), ("Both SPY and TLT down", (sm[j] < 0) & (tm[j] < 0))):
+        x = mr[j][m.values]; cond[name] = dict(n=int(len(x)), book=round(float(x.mean()) * 100, 2), hit=round(float((x > 0).mean()) * 100), spy=round(float(sm[j][m.values].mean()) * 100, 2), tlt=round(float(tm[j][m.values].mean()) * 100, 2))
+    wk = e.resample("W-FRI").last().dropna(); spy_w = spy_d.resample("W-FRI").last().reindex(wk.index).ffill(); tlt_w = tlt_d.resample("W-FRI").last().reindex(wk.index).ffill()
+    curve = dict(dates=[d.strftime("%Y-%m-%d") for d in wk.index], book=[round(float(v / wk.iloc[0]) * 100, 2) for v in wk], spy=[round(float(v / spy_w.iloc[0]) * 100, 2) for v in spy_w], tlt=[round(float(v / tlt_w.iloc[0]) * 100, 2) for v in tlt_w],
+                 book_dd=[round(float(v) * 100, 2) for v in (wk / wk.cummax() - 1)], spy_dd=[round(float(v) * 100, 2) for v in (spy_w / spy_w.cummax() - 1)])
+    stats = {k: (round(float(v) * 100, 2) if k in ("cagr", "vol", "maxdd", "maxdd_monthly", "worst_month", "best_month", "var95_m", "cvar95_m", "worst_3m", "worst_12m", "pct_pos_months", "avg_in_spy_down_m", "avg_in_spy_worst10") else round(float(v), 3)) for k, v in st.items() if k != "months"}
+    stats["sharpe_2h"] = round(float(metrics.second_half(e)["sharpe"]), 2); stats["months"] = int(st["months"]); stats["start"] = days[0].strftime("%Y-%m-%d"); stats["end"] = days[-1].strftime("%Y-%m-%d")
+    wm = mr.idxmin(); stats["worst_month_label"] = wm.strftime("%b %Y"); stats["best_month_label"] = mr.idxmax().strftime("%b %Y")
+    return dict(stats=stats, monthly=tbl, yearly=yearly, spy_yearly=spy_yearly, contrib_by_year=cy, equity_episodes=eq_ep, bond_episodes=bd_ep, conditional=cond, curve=curve)
+e, contrib = equity(W)
+A = analyse(e, contrib, W); stats = A["stats"]; yearly = A["yearly"]
 sleeves_alone = {}
 for n, (w, p) in W.items():
     ea, _ = equity({n: (w, p)}); sa = metrics.summary(ea, spy_d); sleeves_alone[n] = dict(cagr=round(sa["cagr"] * 100, 1), sharpe=round(sa["sharpe"], 2), maxdd=round(sa["maxdd"] * 100, 1), beta=round(sa.get("beta", 0), 2))
     ew, _ = equity({m: W[m] for m in W if m != n}); sw = metrics.summary(ew, spy_d); sleeves_alone[n]["without_cagr"] = round(sw["cagr"] * 100, 1); sleeves_alone[n]["without_sharpe"] = round(sw["sharpe"], 2); sleeves_alone[n]["without_maxdd"] = round(sw["maxdd"] * 100, 1)
-page = dict(generated=dt.date.today().isoformat(), legs_source=legs_source, stats=stats, monthly=tbl, yearly=yearly, spy_yearly=spy_yearly, contrib_by_year=cy, equity_episodes=eq_ep, bond_episodes=bd_ep, conditional=cond, curve=curve, sleeves=sleeves_alone)
+page = dict(generated=dt.date.today().isoformat(), legs_source=legs_source, sleeves=sleeves_alone, **A)
+# ---- dispersion-only version: the regime option book alone at its in-book sizing (3.75x equity notional), cash yield on the equity ----
+WINGS = {"PW": (3.75, V["PW_volpath"]), "CO": (3.75, V["CO_volpath"]), "EV": (3.75, V["EV_volpath"])}
+ed, contrib_d = equity(WINGS); D = analyse(ed, contrib_d, WINGS)
+e1, c1 = equity(WINGS, k=1 / 3.75); s1 = metrics.summary(e1, spy_d)
+D["at_1x"] = dict(cagr=round(s1["cagr"] * 100, 1), sharpe=round(s1["sharpe"], 2), maxdd=round(s1["maxdd"] * 100, 1), vol=round(s1["vol"] * 100, 1))
+# wing activity: share of cycles each wing was on (non-zero P&L change over the cycle)
+act = {}
+for n, (w, p) in WINGS.items():
+    on = [abs(float(p.loc[:b].iloc[-1] - p.loc[:a].iloc[-1])) > 1e-9 for a, b in zip(ent[:-1], ent[1:])]; act[n] = round(100 * sum(on) / len(on))
+D["wing_on_pct"] = act; D["generated"] = page["generated"]; D["legs_source"] = legs_source
+json.dump(D, open(SITE / "dispersion.json", "w"))
+print("dispersion-only: cagr", D["stats"]["cagr"], "sharpe", D["stats"]["sharpe"], "maxdd", D["stats"]["maxdd"], "| 1x", D["at_1x"], "| on%", act)
 json.dump(page, open(SITE / "defensivebook.json", "w"))
 print("page data: cagr", stats["cagr"], "sharpe", stats["sharpe"], "maxdd", stats["maxdd"], "months", stats["months"])
 # ---------------- live status ----------------
@@ -133,6 +142,10 @@ for k, (a, b) in periods.items():
 def eret(a, b):
     ea = e.loc[:a]; eb = e.loc[:b]; return float(eb.iloc[-1] / ea.iloc[-1] - 1) if len(ea) and len(eb) else float("nan")
 book_perf = {k: round(eret(a, b) * 100, 2) for k, (a, b) in periods.items()}
+def dret(a, b):
+    ea = ed.loc[:a]; eb = ed.loc[:b]; return float(eb.iloc[-1] / ea.iloc[-1] - 1) if len(ea) and len(eb) else float("nan")
+disp_perf = {k: round(dret(a, b) * 100, 2) for k, (a, b) in periods.items()}
+wing_cycle = {n: round(float(p.loc[:today].iloc[-1] - p.loc[:last_tf].iloc[-1]) / 1e4 * 3.75, 2) for n, (w, p) in WINGS.items()} if days[-1] >= last_tf else {}
 bt_ytd = eret(pd.Timestamp(today.year - 1, 12, 31), today); bt_q4 = eret(pd.Timestamp(today.year, 3 * ((today.month - 1) // 3) + 1, 1) - pd.Timedelta(days=1), today)
 # correlation gate: VolVue basket implied correlation when the key works, else Cboe COR1M (0.92 correlated with it) as the proxy
 status_iv = {}
@@ -168,6 +181,6 @@ status = dict(asof=today.strftime("%Y-%m-%d"), last_cycle=last_tf.strftime("%Y-%
               sectors=dict(rank_now=[(t, round(float(v) * 100, 1)) for t, v in rank.items()], held=top3 if spy_on_entry else [], top3_now=rank.index[:3].tolist()),
               tlt=dict(px=round(float(tlt.iloc[-1]), 2), ma200=round(float(ma_tlt.iloc[-1]), 2), above=bool(tlt.iloc[-1] > ma_tlt.iloc[-1]), dist_pct=round(float(tlt.iloc[-1] / ma_tlt.iloc[-1] - 1) * 100, 1), on_at_entry=tlt_on_entry),
               iv=status_iv, book=dict(put_wing_on=hi_on, call_wing_on=lo_on, event_selling="always on", straddle="always on (weekly hedge)", put_wing_gap_pct=round((status_iv["bcor_pct_2y"] - 0.75) * 100, 1), call_wing_corr_gap=round((0.30 - status_iv["bcor_5d"]), 3), call_wing_vix_gap=round(20 - status_iv["vix_5d"], 1)),
-              live_sleeves=live, backtest=dict(last_run=days[-1].strftime("%Y-%m-%d"), legs_source=legs_source, ytd_2026=round(bt_ytd * 100, 1), q4_2026_to_last_run=round(bt_q4 * 100, 1), yearly_2026=yearly.get("2026"), book_perf=book_perf))
+              live_sleeves=live, backtest=dict(last_run=days[-1].strftime("%Y-%m-%d"), legs_source=legs_source, ytd_2026=round(bt_ytd * 100, 1), q4_2026_to_last_run=round(bt_q4 * 100, 1), yearly_2026=yearly.get("2026"), book_perf=book_perf, disp_perf=disp_perf, wing_cycle_pct=wing_cycle, disp_ytd=D["yearly"].get(str(today.year))))
 json.dump(status, open(SITE / "status.json", "w"), indent=1)
 print(json.dumps(status, indent=1)[:3000])
