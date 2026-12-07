@@ -85,7 +85,7 @@ def third_fridays(index: pd.DatetimeIndex) -> pd.DatetimeIndex:
         d = pd.Timestamp(y, m, 15)
         tf = d + pd.Timedelta(days=(4 - d.weekday()) % 7)
         i = index.searchsorted(tf, side="right") - 1      # on or before (holiday -> Thursday)
-        if i >= 0 and index[i].month == m:
+        if i >= 0 and index[i].month == m and (tf - index[i]).days <= 3:   # not a date cut short by the end of the data
             out.append(index[i])
     return pd.DatetimeIndex(sorted(set(out)))
 

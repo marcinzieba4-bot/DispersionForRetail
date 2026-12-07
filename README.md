@@ -2440,3 +2440,16 @@ confirming the spec's warning that proxied IVs are not a substitute.
 Short puts anywhere; put-side ladders, ATM short legs, strangles;
 momentum / top-10 name selection; regime filters on the short index leg;
 un-rebalanced drift; loss-scaled sizing; index wings nearer than ~2-delta.
+
+## Website pages (zembihf.xyz, DefensiveBook)
+
+`site/DefensiveBook.html` is the strategy page (sleeves, equity curve,
+monthly returns, risk statistics, equity- and bond-selloff behaviour) and
+`site/DefensiveBook_status.html` the main-page block (what the logic has on
+now, indicators watched, period performance, next steps). Both are
+self-contained HTML (Chart.js from cdnjs, Google Fonts) and are rebuilt by
+`python scripts/defensivebook_data.py` (page data from the stored backtest
+legs plus live prices and the correlation gate; VolVue basket correlation
+when the API key works, Cboe COR1M as the proxy otherwise) followed by
+`python scripts/defensivebook_site.py`. Run both after each monthly backtest
+run to refresh MTD/QTD/YTD and the regime readings.

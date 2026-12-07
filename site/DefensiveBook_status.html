@@ -1,0 +1,78 @@
+<title>DefensiveBook status</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* layout: factsheet; one column of 72ch text blocks with full-width chart panels and tables */
+:root{--bg:#f6f7f9;--panel:#ffffff;--ink:#17202a;--ink2:#5b6672;--line:#dde2e8;--accent:#257de0;--book:#257de0;--spy:#f47230;--tlt:#00b894;--str:#f2a600;--cash:#8a94a0;--pos:#008a17;--neg:#ec4647;--warn:#d28e05;--font:'Inter',system-ui,sans-serif;--head:'Space Grotesk','Inter',system-ui,sans-serif}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#10151b;--panel:#171e26;--ink:#e8edf2;--ink2:#9aa6b2;--line:#2a333d;--accent:#338ced;--book:#338ced;--spy:#e76624;--tlt:#00a888;--str:#d28e05;--cash:#6f7a86;--pos:#0aac23;--neg:#eb6263;--warn:#d28e05;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10151b;--panel:#171e26;--ink:#e8edf2;--ink2:#9aa6b2;--line:#2a333d;--accent:#338ced;--book:#338ced;--spy:#e76624;--tlt:#00a888;--str:#d28e05;--cash:#6f7a86;--pos:#0aac23;--neg:#eb6263;--warn:#d28e05;color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.5;margin:0}
+.wrap{max-width:1080px;margin:0 auto;padding-block:28px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--head);text-wrap:balance;line-height:1.15;margin:0}
+h1{font-size:2rem;font-weight:700}h2{font-size:1.35rem;margin-top:2.4rem;margin-bottom:.8rem}h3{font-size:1.05rem;margin:1.2rem 0 .5rem}
+p,li{max-width:72ch}
+.eyebrow{font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2);margin-bottom:.4rem}
+.lede{font-size:1.05rem;color:var(--ink2);max-width:72ch}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px;min-width:0}
+.tile .k{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}.tile .v{font-family:var(--head);font-size:1.5rem;font-weight:600;font-variant-numeric:tabular-nums}.tile .s{font-size:.78rem;color:var(--ink2)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px 16px;margin:12px 0;min-width:0}
+.chart{position:relative;height:320px;max-width:100%}.chart.sm{height:220px}
+table{border-collapse:collapse;width:100%;font-size:.86rem;font-variant-numeric:tabular-nums}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}th{color:var(--ink2);font-weight:600;font-size:.75rem;text-transform:uppercase;letter-spacing:.04em}
+.tscroll{overflow-x:auto;max-width:100%}
+.pos{color:var(--pos)}.neg{color:var(--neg)}
+.heat td.c{min-width:46px}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:.75rem;font-weight:600;letter-spacing:.03em;border:1px solid var(--line)}
+.on{background:color-mix(in srgb,var(--pos) 14%,transparent);color:var(--pos);border-color:var(--pos)}.off{background:color-mix(in srgb,var(--cash) 14%,transparent);color:var(--ink2)}.watch{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn);border-color:var(--warn)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.8rem;color:var(--ink2);margin-top:6px}.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+.note{font-size:.82rem;color:var(--ink2)}
+ul{padding-left:1.2rem}
+.sleeves{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.sleeve h3{margin-top:0}.sleeve .m{font-size:.82rem;color:var(--ink2)}
+.gauge{height:10px;border-radius:5px;background:var(--line);position:relative;margin:6px 0}.gauge i{position:absolute;top:0;bottom:0;left:0;border-radius:5px;background:var(--accent)}.gauge b{position:absolute;top:-4px;width:2px;height:18px;background:var(--neg)}
+a{color:var(--accent)}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+<div class="wrap">
+<div class="eyebrow">ImpliedVolPremia · TradFi · DefensiveBook</div>
+<h1>DefensiveBook — what is on now</h1>
+<p class="lede">Signals as of 2026-12-04. Last rebalance 2026-11-20; next third Friday 2026-12-18. Correlation source: Cboe COR1M (proxy: VolVue key unavailable, volvue query failed).</p>
+
+<div class="grid">
+<div class="tile"><div class="k">Sector trend sleeve</div><div class="v"><span class="pill off">OFF</span></div><div class="s">SPY 728.08 vs 200d 732.42 (-0.6%)</div></div>
+<div class="tile"><div class="k">Put wing (corr-hi)</div><div class="v"><span class="pill off">OFF</span></div><div class="s">corr pct 0.63 vs 0.75 gate</div></div>
+<div class="tile"><div class="k">Call wing (corr-lo)</div><div class="v"><span class="pill on">ON</span></div><div class="s">corr 0.14 &lt; 0.30 and VIX 19.9 &lt; 20</div></div>
+<div class="tile"><div class="k">Event selling</div><div class="v"><span class="pill on">ON</span></div><div class="s">always</div></div>
+<div class="tile"><div class="k">TLT trend sleeve</div><div class="v"><span class="pill off">OFF</span></div><div class="s">TLT 80.51 vs 200d 82.4 (-2.3%)</div></div>
+<div class="tile"><div class="k">TLT straddle</div><div class="v"><span class="pill on">ON</span></div><div class="s">weekly hedge, always</div></div>
+</div>
+
+<h2>What the book is playing</h2>
+<div class="panel">
+<p><b>Equities:</b> no sector exposure; SPY closed below its 200-day average at the 2026-11-20 rebalance, so the sector sleeve is in cash. Today's momentum ranking: XLE +42%, XLV +24%, XLB +23%, XLK +22%, XLP +20%; the top three on the ranking would be XLE, XLV, XLB.</p>
+<p><b>Option book:</b> put wing off; call-wing dispersion is on (short SPY 30Δ call against long single-name 30Δ calls, delta-hedged weekly); event straddles on this month's event names.</p>
+<p><b>Rates:</b> no duration; TLT is below its 200-day average; short TLT ATM straddle, hedged weekly.</p>
+</div>
+
+<h2>Indicators we are waiting on</h2>
+<div class="panel">
+<p><b>Correlation percentile (2-year), gate 0.75 for the put wing</b> — now 0.63, -12 points from switching on</p><div class="gauge"><i style="width:63%"></i><b style="left:75%"></b></div>
+<p><b>Basket correlation level, gate 0.30 for the call wing</b> — now 0.14 (below gate)</p><div class="gauge"><i style="width:18%"></i><b style="left:37%"></b></div>
+<p><b>VIX (5-day), gate 20 for the call wing</b> — now 19.9 (below gate)</p><div class="gauge"><i style="width:33%"></i><b style="left:33%"></b></div>
+<p><b>SPY vs 200-day</b> — -0.6%; a close above 732.42 by 2026-12-18 would put the sector sleeve back on with the top three sectors by 12-1 momentum.</p>
+<p><b>TLT vs 200-day</b> — -2.3%; a close above 82.4 by 2026-12-18 switches the duration sleeve on.</p>
+<p class="note">The call wing sits on the VIX edge: a 5-day VIX above 20 at the next rebalance turns it off; a correlation percentile above 0.75 would turn the put wing on. The two wings are mutually exclusive by construction.</p>
+</div>
+
+<h2>Performance</h2>
+<div class="panel"><div class="tscroll"><table><thead><tr><th>Period</th><th>Sector sleeve</th><th>TLT sleeve</th><th>SPY</th><th>TLT</th></tr></thead><tbody><tr><td>cycle (since 2026-11-20)</td><td><span class="">+0.00%</span></td><td><span class="">+0.00%</span></td><td><span class="pos">+5.55%</span></td><td><span class="neg">-1.15%</span></td></tr><tr><td>MTD</td><td><span class="">+0.00%</span></td><td><span class="">+0.00%</span></td><td><span class="neg">-0.66%</span></td><td><span class="neg">-1.23%</span></td></tr><tr><td>QTD</td><td><span class="">+0.00%</span></td><td><span class="">+0.00%</span></td><td><span class="neg">-4.53%</span></td><td><span class="pos">+4.36%</span></td></tr><tr><td>YTD</td><td><span class="">+0.00%</span></td><td><span class="">+0.00%</span></td><td><span class="pos">+7.60%</span></td><td><span class="neg">-4.01%</span></td></tr></tbody></table></div>
+<p class="note">Price-based sleeves are marked live from ETF prices (both are in cash this cycle, hence 0.0). The option book and the straddle are marked at each monthly run: last full run 2026-10-02, 2026 year-to-date through that run +30.5%, Q4 to that run +1.9%. Full-book MTD/QTD/YTD updates after the next run.</p></div>
+
+<h2>What's next</h2>
+<ul>
+<li>2026-12-18: rebalance. Sector sleeve re-enters only if SPY closes above its 200-day; TLT sleeve only if TLT does.</li>
+<li>Option book: roll the call wing if VIX stays under 20 and correlation under 0.30 at the close; otherwise it goes to cash. Event straddles roll on the new month's event list.</li>
+<li>Straddle: re-sell the ATM TLT straddle at the roll, hedge each Friday.</li>
+<li>A correlation spike (percentile above 0.75) is the trigger that would move the book to its crisis posture: put wing on, call wing off.</li>
+</ul>
+</div>
