@@ -2441,6 +2441,29 @@ Short puts anywhere; put-side ladders, ATM short legs, strangles;
 momentum / top-10 name selection; regime filters on the short index leg;
 un-rebalanced drift; loss-scaled sizing; index wings nearer than ~2-delta.
 
+### Margin at retail brokers (`scripts/run_margin_retail.py`, `results/margin_retail.csv`, `site/data/margin.json`)
+
+Per cycle, from the actual legs, as a share of strategy equity. Option book
+Reg-T and PM from `regime_margin_VOLVUE.csv` (x3.75); sector ETFs 50%
+Reg-T / 15% PM; TLT 4% via /ZB; TLT straddle 20% of underlying + premium +
+hedge (Reg-T) or stress minus premium (PM). No cross-sleeve offsets.
+
+| book | account | median | p95 | worst cycle | max scale at 100% / 70% rail |
+|---|---|---|---|---|---|
+| DefensiveBook k=1 | Reg-T | 242% | 289% | 426% | 0.23x / 0.16x |
+| DefensiveBook k=1 | portfolio margin | 36% | 59% | 81% | 1.23x / 0.86x |
+| Dispersion sleeve 3.75x | Reg-T | 173% | 219% | 367% | 0.27x / 0.19x |
+| Dispersion sleeve 3.75x | portfolio margin | 21% | 37% | 59% | 1.71x / 1.20x |
+| Dispersion sleeve 1x | Reg-T | 46% | 58% | 98% | 1.02x / 0.72x |
+
+Portfolio margin is the binding requirement (IBKR from $110k, tastytrade
+from $125k, both lost below $100k): practical minimum about $150k,
+comfortable $175k+. Under Reg-T the book is capped near a quarter of its
+published size (option book about 0.75-1x). Admirals and other CFD brokers
+cannot hold the option legs; the two price sleeves run there as ETF CFDs at
+20% margin with financing drag. Both report pages carry this section;
+`monthly_run.py` refreshes it.
+
 ## Website pages (zembihf.xyz, DefensiveBook)
 
 Three pages, rendered by `python scripts/defensivebook_site.py` from

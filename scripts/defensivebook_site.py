@@ -6,7 +6,7 @@ Complete, self-contained HTML documents (IBM Plex, white, Chart.js from cdnjs)."
 import json
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]; SITE = ROOT / "site"
-P = json.load(open(SITE / "data" / "defensivebook.json")); D = json.load(open(SITE / "data" / "dispersion.json")); S = json.load(open(SITE / "data" / "status.json"))
+P = json.load(open(SITE / "data" / "defensivebook.json")); D = json.load(open(SITE / "data" / "dispersion.json")); S = json.load(open(SITE / "data" / "status.json")); MG = json.load(open(SITE / "data" / "margin.json"))
 st = P["stats"]; ds = D["stats"]
 CSS = """
 <style>
@@ -114,6 +114,32 @@ def doc(title, body):
 <div class="wrap">{EYEBROW}{body}</div>
 <script src="/strategy-desk.js" defer></script></body></html>
 """
+
+# ---------- margin at retail brokers ----------
+def margin_section(key, label, disp=False):
+    r = MG[key]; adm = MG["admirals_price_sleeves_only"]["usage"]
+    def row(name, u, acct, acct70, scale, scale70):
+        return f"<tr><td>{name}</td><td>{u['median']:.0f}%</td><td>{u['p95']:.0f}%</td><td><b>{u['max']:.0f}%</b><div class='note'>{u['max_date']}</div></td><td>${acct}k</td><td>${acct70}k</td><td>{scale:.2f}×</td><td>{scale70:.2f}×</td></tr>"
+    rows = row("Reg-T (IBKR or tastytrade margin account), TLT via /ZB", r["regt_futures"], r["acct_per_100k_regt"], r["acct_per_100k_regt_70"], r["max_scale_regt_100"], r["max_scale_regt_70"])
+    if not disp: rows += row("Reg-T, TLT held as shares", r["regt_shares"], round(r["regt_shares"]["max"]), round(r["regt_shares"]["max"] / 0.7), round(1 / r["regt_shares"]["max"] * 100, 2), round(0.7 / r["regt_shares"]["max"] * 100, 2))
+    rows += row("Portfolio margin (IBKR from $110k, tastytrade from $125k)", r["pm_futures"], r["acct_per_100k_pm"], r["acct_per_100k_pm_70"], r["max_scale_pm_100"], r["max_scale_pm_70"])
+    rows += row("Portfolio margin, house stress ±15% on every underlying", r["pm_house15"], round(r["pm_house15"]["max"]), round(r["pm_house15"]["max"] / 0.7), round(1 / r["pm_house15"]["max"] * 100, 2), round(0.7 / r["pm_house15"]["max"] * 100, 2))
+    pmc = r["pm_components_median"]; rtc = r["regt_components_median"]
+    comps = ", ".join(f"{k} {v:.0f}%" for k, v in pmc.items() if v > 0); compsr = ", ".join(f"{k} {v:.0f}%" for k, v in rtc.items() if v > 0)
+    one = MG["Dispersion sleeve at 1x"]
+    text = (f"<p>Requirement at cycle entry as a share of strategy equity, {MG['cycles']} cycles {MG['period'][0][:4]}–{MG['period'][1][:4]}, from the actual legs: Reg-T per position (naked-short and straddle rules, 50% on stock hedges) and a TIMS-style portfolio-margin stress (SPY ±12%, single names ±15%, no cross-sleeve offsets). "
+            f"Sector ETFs at 50% (Reg-T) or 15% (PM), TLT at 4% via /ZB futures, the TLT straddle at 20% of the underlying plus premium plus the hedge (Reg-T) or the stress loss net of premium (PM). "
+            f"<b>Account per $100k</b> is the account size that keeps the backtest's worst cycle under 100% (or under a 70% working rail) of equity; <b>max scale</b> is the multiple of the published sizing that fits in a $100k-per-$100k account.</p>")
+    concl = (f"<p><b>What this means.</b> Under Reg-T the option book alone needs {rtc['option book']:.0f}% of equity in a median cycle, so {label} does not fit a plain margin account at its published size: the most you can run is {r['max_scale_regt_70']:.2f}× of it with a working buffer "
+             f"({'the option book at about ' + str(round(r['max_scale_regt_70'] * 3.75, 1)) + '× notional' if disp else 'sector basket ' + str(round(r['max_scale_regt_70'] * 100)) + '%, option book ' + str(round(r['max_scale_regt_70'] * 3.75, 2)) + '×, TLT ' + str(round(r['max_scale_regt_70'] * 37.5)) + '%, straddle ' + str(round(r['max_scale_regt_70'] * 75)) + '%'}). "
+             f"With portfolio margin the median need is {r['pm_futures']['median']:.0f}% ({comps}) and the worst cycle {r['pm_futures']['max']:.0f}%, so the published size fits with room to {r['max_scale_pm_100']:.2f}× before a margin call on the backtest path and {r['max_scale_pm_70']:.2f}× with the 70% rail. "
+             f"Portfolio margin is the binding requirement: IBKR enables it from $110k net liquidation and tastytrade from $125k, both drop it below $100k. A {abs((D if disp else P)['stats']['maxdd']):.0f}% drawdown from $125k lands on the $100k floor, so the practical minimum is about $150k and the comfortable size $175k and above; below the PM floor only the Reg-T line above is available. "
+             f"Dispersion at 1× notional (no leverage) fits Reg-T at {one['regt_futures']['median']:.0f}% median usage and {one['regt_futures']['max']:.0f}% at the worst cycle, which is the honest size for a sub-$100k account.</p>"
+             f"<p><b>Admirals</b> (and any CFD broker) cannot hold the option legs: no listed US options, so neither the option book nor the TLT straddle exists there. The two price sleeves can be run as ETF CFDs at 20% margin ({adm['median']:.0f}% of equity in a median cycle, {adm['max']:.0f}% at most), paying overnight financing of roughly the benchmark rate plus 2.5–3% on the long notional, which is a 3–4 point drag on the sector sleeve in a full year on.</p>")
+    return f"""<h2>Margin and account size at retail brokers</h2>{text}
+<div class="panel"><div class="tscroll"><table><thead><tr><th>Account type</th><th>median</th><th>p95</th><th>worst cycle</th><th>account per $100k (100%)</th><th>account per $100k (70% rail)</th><th>max scale (100%)</th><th>max scale (70%)</th></tr></thead><tbody>{rows}</tbody></table></div></div>
+{concl}"""
+
 # ================= strategy page =================
 sl = P["sleeves"]
 def sleeve_card(key, title, weight, what, logic, brings, extra=""):
@@ -165,6 +191,8 @@ strategy_body = f"""{tabs("strategy")}
 <div class="panel">{cond_table(P, "DefensiveBook")}</div>
 <p>The pattern is consistent. A slow equity bear (2008, 2022) is the book's best environment: the trend filter has taken the sector sleeve out, TLT is on where the trend allows, and the correlation gate has the put wing earning the post-spike decay. A fast crash from a calm market (2010, Covid, April 2025) is its worst: the basket is still in because SPY was above its 200-day at entry, and the option book takes an intra-cycle mark loss before the regime switches. A bond selloff is handled by the TLT trend filter: the 2013 taper tantrum, the 2016–18 rate rise and the 2020–23 bond bear were all positive for the book, with TLT exposure off for most of them; the one bond episode that hurt is autumn 2023, when both SPY and TLT fell together and the filter was still on. Months in which both SPY and TLT fall are the book's weakest state.</p>
 
+{margin_section("DefensiveBook (k=1)", "DefensiveBook")}
+
 <h2>What is behind the edge, and what is not</h2>
 <ul>
 <li>Placebo test: random regime months with the same on-fraction give the option book a median Sharpe of 0.13 against the actual 0.74 (p &lt; 0.001); random months for the SPY and TLT trend filters give 0.66 and 0.17 against 1.03 and 0.56 (p = 0.001). The IV-rank filter on the straddle failed the same test and was dropped.</li>
@@ -208,6 +236,8 @@ disp_body = f"""{tabs("dispersion")}
 <div class="panel">{ep_table(D['bond_episodes'], "Dispersion sleeve", bond=True)}</div>
 <div class="panel">{cond_table(D, "Sleeve")}</div>
 <p>On its own the sleeve is a low-beta carry book with a crisis convexity that arrives late: the first leg down of a crash hurts (the event straddles and any open call wing are short vol), then the correlation gate flips the put wing on and the decay months pay. That is why it fits the trend sleeves in DefensiveBook rather than replacing them: alone, 2008 is flat and 2019 is negative; inside the book those years are carried by TLT and by being in cash.</p>
+
+{margin_section("Dispersion sleeve alone (3.75x)", "the dispersion sleeve", disp=True)}
 
 <h2>What is on now</h2>
 <div class="grid">

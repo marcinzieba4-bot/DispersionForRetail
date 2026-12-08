@@ -147,6 +147,7 @@ put("Strategies/DefensiveBook/status/index.html", (SITE / "DefensiveBook_status.
 put("Strategies/ImpliedVolTradFI/index.html", '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>DefensiveBook — ZembiHF</title><meta http-equiv="refresh" content="0; url=/Strategies/DefensiveBook/"><link rel="canonical" href="/Strategies/DefensiveBook/"></head><body><p>This strategy was replaced by <a href="/Strategies/DefensiveBook/">DefensiveBook</a>.</p></body></html>', "text/html; charset=utf-8")
 put("data/defensivebook.json", (SITE / "data" / "defensivebook.json").read_text(), "application/json")
 put("data/dispersion.json", (SITE / "data" / "dispersion.json").read_text(), "application/json")
+put("data/margin.json", (SITE / "data" / "margin.json").read_text(), "application/json")
 put("data/defensivebook_status.json", (SITE / "data" / "status.json").read_text(), "application/json")
 feed = json.loads(get("data/strategy_desk.json")); feed.setdefault("strategies", {})
 feed["strategies"].pop("impliedvol-tradfi", None)

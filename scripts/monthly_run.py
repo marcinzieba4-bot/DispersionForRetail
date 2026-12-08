@@ -62,6 +62,7 @@ straddle, _ = tlt_option_leg(tlt_px, tiv, R.fedfunds_daily(days), side=-1, hedge
 out = pd.DataFrame({"book_volpath": book, **{f"{k}_volpath": s for k, s in legs.items()}, "straddle": straddle.reindex(days).ffill().fillna(0.0)})
 out.to_csv(SITE / "live_legs.csv"); print("live legs written through", days[-1].date())
 # 4. pages (+ deploy)
+subprocess.run([sys.executable, str(ROOT / "scripts" / "run_margin_retail.py")], check=True)
 subprocess.run([sys.executable, str(ROOT / "scripts" / "defensivebook_data.py")], check=True)
 subprocess.run([sys.executable, str(ROOT / "scripts" / "defensivebook_site.py")], check=True)
 if args.deploy:

@@ -1,0 +1,175 @@
+{
+ "DefensiveBook (k=1)": {
+  "regt_futures": {
+   "median": 241.8,
+   "p95": 288.6,
+   "max": 426.0,
+   "max_date": "2007-05-18"
+  },
+  "regt_shares": {
+   "median": 248.1,
+   "p95": 298.9,
+   "max": 426.0,
+   "max_date": "2007-05-18"
+  },
+  "pm_futures": {
+   "median": 36.4,
+   "p95": 59.4,
+   "max": 81.3,
+   "max_date": "2007-05-18"
+  },
+  "pm_house15": {
+   "median": 37.9,
+   "p95": 61.5,
+   "max": 83.5,
+   "max_date": "2007-05-18"
+  },
+  "max_scale_regt_100": 0.23,
+  "max_scale_regt_70": 0.16,
+  "max_scale_pm_100": 1.23,
+  "max_scale_pm_70": 0.86,
+  "acct_per_100k_regt": 426,
+  "acct_per_100k_regt_70": 609,
+  "acct_per_100k_pm": 81,
+  "acct_per_100k_pm_70": 116,
+  "pm_components_median": {
+   "option book": 20.9,
+   "sector ETFs": 15.0,
+   "TLT futures": 1.5,
+   "TLT straddle": 6.7
+  },
+  "regt_components_median": {
+   "option book": 173.4,
+   "sector ETFs": 50.0,
+   "TLT futures": 1.5,
+   "TLT straddle": 26.7
+  }
+ },
+ "Dispersion sleeve alone (3.75x)": {
+  "regt_futures": {
+   "median": 173.2,
+   "p95": 219.0,
+   "max": 366.7,
+   "max_date": "2025-03-21"
+  },
+  "regt_shares": {
+   "median": 173.2,
+   "p95": 219.0,
+   "max": 366.7,
+   "max_date": "2025-03-21"
+  },
+  "pm_futures": {
+   "median": 20.9,
+   "p95": 37.0,
+   "max": 58.6,
+   "max_date": "2007-05-18"
+  },
+  "pm_house15": {
+   "median": 20.9,
+   "p95": 37.0,
+   "max": 58.6,
+   "max_date": "2007-05-18"
+  },
+  "max_scale_regt_100": 0.27,
+  "max_scale_regt_70": 0.19,
+  "max_scale_pm_100": 1.71,
+  "max_scale_pm_70": 1.2,
+  "acct_per_100k_regt": 367,
+  "acct_per_100k_regt_70": 524,
+  "acct_per_100k_pm": 59,
+  "acct_per_100k_pm_70": 84,
+  "pm_components_median": {
+   "option book": 20.9,
+   "sector ETFs": 0.0,
+   "TLT futures": 0.0,
+   "TLT straddle": 0.0
+  },
+  "regt_components_median": {
+   "option book": 173.4,
+   "sector ETFs": 0.0,
+   "TLT futures": 0.0,
+   "TLT straddle": 0.0
+  }
+ },
+ "Dispersion sleeve at 1x": {
+  "regt_futures": {
+   "median": 46.2,
+   "p95": 58.4,
+   "max": 97.8,
+   "max_date": "2025-03-21"
+  },
+  "regt_shares": {
+   "median": 46.2,
+   "p95": 58.4,
+   "max": 97.8,
+   "max_date": "2025-03-21"
+  },
+  "pm_futures": {
+   "median": 5.6,
+   "p95": 9.9,
+   "max": 15.6,
+   "max_date": "2007-05-18"
+  },
+  "pm_house15": {
+   "median": 5.6,
+   "p95": 9.9,
+   "max": 15.6,
+   "max_date": "2007-05-18"
+  },
+  "max_scale_regt_100": 1.02,
+  "max_scale_regt_70": 0.72,
+  "max_scale_pm_100": 6.4,
+  "max_scale_pm_70": 4.48,
+  "acct_per_100k_regt": 98,
+  "acct_per_100k_regt_70": 140,
+  "acct_per_100k_pm": 16,
+  "acct_per_100k_pm_70": 22,
+  "pm_components_median": {
+   "option book": 5.6,
+   "sector ETFs": 0.0,
+   "TLT futures": 0.0,
+   "TLT straddle": 0.0
+  },
+  "regt_components_median": {
+   "option book": 46.2,
+   "sector ETFs": 0.0,
+   "TLT futures": 0.0,
+   "TLT straddle": 0.0
+  }
+ },
+ "admirals_price_sleeves_only": {
+  "usage": {
+   "median": 20.0,
+   "p95": 27.5,
+   "max": 27.5,
+   "max_date": "2007-02-16"
+  },
+  "note": "ETF CFDs at 20% margin (retail, ETFs above $5bn AUM); no listed options, so the option book and the TLT straddle cannot be held; overnight financing on the long CFD notional (benchmark + ~2.5-3%) is an extra drag on the sector sleeve"
+ },
+ "brokers": {
+  "IBKR": {
+   "regt": "Reg-T margin account, no minimum beyond the broker's",
+   "pm": "Portfolio margin from $110k net liquidation to enable, $100k to keep",
+   "futures": "/ZB and /UB listed; options on SPY, TLT and all 30 names",
+   "pm_stress": "house stress +/-15% on stocks and ETFs (our model: SPY +/-12%, singles +/-15%)"
+  },
+  "tastytrade": {
+   "regt": "Reg-T margin account (The Works permissions for naked options)",
+   "pm": "Portfolio margin from $125k to enable, $100k to keep",
+   "futures": "/ZB and /UB listed; options on SPY, TLT and all 30 names",
+   "pm_stress": "TIMS-style stress; house rules add concentration and vega haircuts"
+  },
+  "Admirals": {
+   "regt": "CFD account (ESMA retail leverage): ETF CFDs 20% margin, index CFDs 5%",
+   "pm": "n/a",
+   "futures": "no US Treasury futures; bond CFDs",
+   "options": "no listed options: option book and TLT straddle cannot be run"
+  }
+ },
+ "generated": "2026-12-08",
+ "cycles": 236,
+ "period": [
+  "2007-02-16",
+  "2026-09-18"
+ ]
+}
