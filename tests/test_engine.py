@@ -77,3 +77,68 @@ def test_regt_wing_and_rotating_half(monkeypatch):
     assert sum(1 for l in m0.legs if l.is_index) == 2
     wing = [l for l in m0.legs if l.is_index and l.units > 0][0]
     assert wing.bucket == 1 and wing.K > [l for l in m0.legs if l.is_index and l.units < 0][0].K
+
+
+# ---------------------------------------------------------------- defensive variants
+def _cfg(**kw):
+    base = dict(leverage=1, start="2020-03-31", end="2020-09-30", cash_yield=False, n_names=16)
+    return config.StrategyConfig(**{**base, **kw})
+
+
+def test_gamma_mode_sizes_index_by_iv_ratio(monkeypatch):
+    u, iv = make_universe()
+    monkeypatch.setattr("dispersion.backtest.engine.R.fedfunds_daily", lambda idx: pd.Series(0.0, index=idx))
+    m = Backtest(_cfg(singles_structure="put", short_wing_delta=None, single_put_iv_mult=1.05,
+                      index_notional_mode="gamma"), u, iv).run().months[0]
+    longs = sum(l.units * l.S0 for l in m.legs if not l.is_index and l.kind == "put")
+    idx = -sum(l.units * l.S0 for l in m.legs if l.is_index)
+    # flat IVs, no put panel: index leg at 0.18 x 1.16, singles' long puts at 0.30 x 1.05
+    assert abs(idx / longs - 0.18 * 1.16 / (0.30 * 1.05)) < 1e-9
+
+
+def test_single_put_spread_adds_short_wing_and_keeps_index_on_long_leg(monkeypatch):
+    u, iv = make_universe()
+    monkeypatch.setattr("dispersion.backtest.engine.R.fedfunds_daily", lambda idx: pd.Series(0.0, index=idx))
+    plain = Backtest(_cfg(singles_structure="put", short_wing_delta=None), u, iv).run().months[0]
+    spread = Backtest(_cfg(singles_structure="put", short_wing_delta=None, single_put_short_delta=10), u, iv).run().months[0]
+    puts = [l for l in spread.legs if not l.is_index and l.kind == "put"]
+    assert sum(l.bucket == 10 and l.units < 0 for l in puts) == 16 and sum(l.bucket == 25 and l.units > 0 for l in puts) == 16
+    for a, b in zip([l for l in puts if l.bucket == 25], [l for l in puts if l.bucket == 10]):
+        assert b.K < a.K and b.premium < a.premium
+    idx_p = -sum(l.units * l.S0 for l in plain.legs if l.is_index); idx_s = -sum(l.units * l.S0 for l in spread.legs if l.is_index)
+    assert abs(idx_p - idx_s) < 1e-6
+    assert spread.net_premium < plain.net_premium
+
+
+def test_iron_fly_wings_on_short_straddles(monkeypatch):
+    u, iv = make_universe()
+    monkeypatch.setattr("dispersion.backtest.engine.R.fedfunds_daily", lambda idx: pd.Series(0.0, index=idx))
+    kw = dict(singles_structure="straddle", singles_sign=-1, index_notional_scale=0.0, hedge_scope="book")
+    st = Backtest(_cfg(**kw), u, iv).run()
+    fly = Backtest(_cfg(straddle_wing_delta=10, **kw), u, iv).run()
+    legs = [l for l in fly.months[0].legs if not l.is_index]
+    wings = [l for l in legs if l.bucket == 10]
+    assert len(wings) == 32 and all(l.units > 0 for l in wings) and all(l.units < 0 for l in legs if l.bucket == 50)
+    assert fly.months[0].net_premium > st.months[0].net_premium   # less credit than the bare straddle
+    assert fly.equity.notna().all()
+
+
+def test_iv_budget_shrinks_book_when_iv_is_high(monkeypatch):
+    u, iv = make_universe()
+    monkeypatch.setattr("dispersion.backtest.engine.R.fedfunds_daily", lambda idx: pd.Series(0.0, index=idx))
+    iv._p.loc[iv._p.index >= "2020-06-01", "SPY"] = 0.36          # SPY IV doubles
+    res = Backtest(_cfg(iv_budget=True, end="2020-12-31"), u, iv).run()
+    sc = {m.entry: m.size_scale for m in res.months}
+    assert all(abs(s - 1.0) < 1e-12 for d, s in sc.items() if d < pd.Timestamp("2020-06-01"))
+    assert all(abs(s - 0.5) < 1e-12 for d, s in sc.items() if d >= pd.Timestamp("2020-06-01"))
+    m = [m for m in res.months if m.entry >= pd.Timestamp("2020-06-01")][0]
+    assert abs(sum(l.units * l.S0 for l in m.legs if l.units > 0 and not l.is_index) - 0.5 * 0.9 * m.equity_in) < 1e-6
+
+
+def test_iv_budget_threshold_keeps_full_size_below_it(monkeypatch):
+    u, iv = make_universe()
+    monkeypatch.setattr("dispersion.backtest.engine.R.fedfunds_daily", lambda idx: pd.Series(0.0, index=idx))
+    iv._p.loc[iv._p.index >= "2020-06-01", "SPY"] = 0.36          # median / IV = 0.5 after June
+    after = lambda res: [m.size_scale for m in res.months if m.entry >= pd.Timestamp("2020-06-01")]
+    assert all(abs(s - 1.0) < 1e-12 for s in after(Backtest(_cfg(iv_budget=True, iv_budget_threshold=0.4, end="2020-12-31"), u, iv).run()))
+    assert all(abs(s - 0.5) < 1e-12 for s in after(Backtest(_cfg(iv_budget=True, iv_budget_threshold=0.6, end="2020-12-31"), u, iv).run()))

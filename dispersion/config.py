@@ -136,8 +136,20 @@ class StrategyConfig:
     # hedging scope: "book" (net dollar-delta of everything -> SPY), "split" (each single hedged with its
     # own stock, index legs with SPY), "singles" (per-name stock only), "index" (SPY for index legs only)
     hedge_scope: str = "book"
-    # index sizing: "notional" (= singles notional x index_notional_scale) or "vega" (x median single IV / SPY IV)
+    # index sizing: "notional" (= singles notional x index_notional_scale; at equal delta this is already
+    # vol-point vega neutral), "vega" (x median single IV / SPY IV: really a theta / premium match), or
+    # "gamma" (x index-leg IV x notional-weighted mean of 1 / single long-leg IV: dollar-gamma neutral)
     index_notional_mode: str = "notional"
+    # defensive variants
+    single_put_short_delta: int | None = None  # "put" structure: also SELL a single-name put here (25/10 put spread)
+    single_put_wing_iv_mult: float = 1.10      # that short put's IV / ATM put IV (live chain: 10d ~1.06-1.10x ATM)
+    straddle_wing_delta: int | None = None     # "straddle" structure: buy a call and a put at this delta (iron fly)
+    straddle_wing_call_iv_mult: float = 1.0
+    straddle_wing_put_iv_mult: float = 1.10
+    iv_budget: bool = False          # scale each cycle's book by clip(2y median SPY IV / SPY IV at entry, floor, cap)
+    iv_budget_floor: float = 0.25
+    iv_budget_cap: float = 1.0
+    iv_budget_threshold: float = 0.0  # > 0: full size while median / IV >= this (0.5 = IV under 2x its median)
     fixed_notional: bool = False     # size every cycle from the STARTING equity (no shrink after losses)
     weighting: str = "equal"         # "equal" | "mcap" (market-cap weights within the chosen names) | "sqrt_mcap"
     weight_cap: float = 1.0          # max weight per name under mcap weighting (e.g. 0.10)

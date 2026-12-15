@@ -63,6 +63,7 @@ class MonthRecord:
     costs: float
     legs: list[Leg] = field(default_factory=list)
     skipped: list[str] = field(default_factory=list)
+    size_scale: float = 1.0   # iv_budget multiplier applied to the book this cycle
 
 
 @dataclass
@@ -182,6 +183,28 @@ class Backtest:
                 iv_leg = max(iv_s - cfg.index_skew_coeff * float(sk.iloc[-1]) / 100.0, cfg.index_skew_floor * iv_s)
         return iv_leg
 
+    def _iv_budget_scale(self, t0) -> float:
+        """clip(trailing-2y median of SPY IV30 / SPY IV30 at entry, floor, cap): trade smaller when IV is high."""
+        if not hasattr(self, "_spy_iv_med"):
+            s_ = self.iv.panel()["SPY"].dropna()
+            self._spy_iv = s_
+            self._spy_iv_med = s_.rolling(504, min_periods=250).median()
+        a, m = self._spy_iv.loc[:t0], self._spy_iv_med.loc[:t0].dropna()
+        if not len(a) or not len(m) or float(a.iloc[-1]) <= 0:
+            return 1.0
+        raw = float(m.iloc[-1]) / float(a.iloc[-1])
+        if self.cfg.iv_budget_threshold and raw >= self.cfg.iv_budget_threshold:
+            return 1.0
+        return float(np.clip(raw, self.cfg.iv_budget_floor, self.cfg.iv_budget_cap))
+
+    def _spy_put_iv_at(self, t0, fallback: float) -> float:
+        if not hasattr(self.iv, "field_panel"):
+            return fallback
+        if not hasattr(self, "_spy_put_iv"):
+            self._spy_put_iv = self.iv.field_panel("iv_put_30")["SPY"].dropna()
+        v = self._spy_put_iv.loc[:t0]
+        return float(v.iloc[-1]) / 100.0 if len(v) and (t0 - v.index[-1]).days <= 7 else fallback
+
     # ------------------------------------------------------------- one month
     def _q(self, n, t0):
         if self.q is None:
@@ -210,6 +233,9 @@ class Backtest:
         r = float(self.rf.loc[t0])
         ivs = self.iv.asof(names + ["SPY"], t0)
         book = cfg.book_fraction * cfg.leverage * ((cfg.equity or 1_000_000.0) if cfg.fixed_notional else E)
+        if cfg.iv_budget:
+            rec.size_scale = self._iv_budget_scale(t0)
+            book *= rec.size_scale
         per_name = book / len(names)
         weights = {n: 1.0 / len(names) for n in names}
         if cfg.weighting in ("mcap", "sqrt_mcap"):
@@ -284,6 +310,12 @@ class Backtest:
                 rec.legs.append(Leg(n, sg * units, K_p, ivput * cfg.single_put_iv_mult, S0, cfg.single_put_delta, False, P_l, kind="put", q=qn))
                 prem_paid += sg * units * (C_l + P_l)
                 costs += units * P_l * cm.single(30) + config.commission(n_contr, cm)
+                if cfg.single_put_short_delta:   # put spread: sell the further OTM put against the long one
+                    K_ps = bs.put_strike_for_delta(S0, ivput, T, cfg.single_put_short_delta, r - qn)
+                    P_s = float(bs.put_price(S0, K_ps, T, ivput * cfg.single_put_wing_iv_mult, r, qn))
+                    rec.legs.append(Leg(n, -sg * units, K_ps, ivput * cfg.single_put_wing_iv_mult, S0, cfg.single_put_short_delta, False, P_s, kind="put", q=qn))
+                    prem_paid -= sg * units * P_s
+                    costs += units * P_s * cm.single(cfg.single_put_short_delta) + config.commission(n_contr, cm)
                 continue
             if cfg.singles_structure == "straddle":
                 ivs_ = iv * cfg.straddle_iv_mult
@@ -293,6 +325,15 @@ class Backtest:
                 rec.legs.append(Leg(n, sg * units, Kx, ivs_, S0, 50, False, Pp, kind="put", q=qn))
                 prem_paid += sg * units * (Cc + Pp)
                 costs += units * (Cc + Pp) * cm.single(50) + 2 * config.commission(n_contr, cm)
+                if cfg.straddle_wing_delta:   # iron fly: the opposite side of a call and a put at the wing delta
+                    wd = cfg.straddle_wing_delta
+                    K_wc = bs.strike_for_delta(S0, iv, T, wd, r - qn); K_wp = bs.put_strike_for_delta(S0, iv, T, wd, r - qn)
+                    iv_wc, iv_wp = iv * cfg.straddle_wing_call_iv_mult, iv * cfg.straddle_wing_put_iv_mult
+                    Cw = float(bs.call_price(S0, K_wc, T, iv_wc, r, qn)); Pw = float(bs.put_price(S0, K_wp, T, iv_wp, r, qn))
+                    rec.legs.append(Leg(n, -sg * units, K_wc, iv_wc, S0, wd, False, Cw, q=qn))
+                    rec.legs.append(Leg(n, -sg * units, K_wp, iv_wp, S0, wd, False, Pw, kind="put", q=qn))
+                    prem_paid -= sg * units * (Cw + Pw)
+                    costs += units * (Cw + Pw) * cm.single(wd) + 2 * config.commission(n_contr, cm)
                 continue
             K_l = bs.strike_for_delta(S0, iv, T, cfg.long_delta, r - qn)
             C_l = float(bs.call_price(S0, K_l, T, iv * cfg.iv_mult_long, r, qn))
@@ -307,11 +348,13 @@ class Backtest:
                 prem_paid -= sg * units * C_s
                 costs += units * C_s * cm.single(cfg.short_wing_delta) + config.commission(n_contr, cm)
         if cfg.singles_scale > 0:   # one long-side leg per name in every structure
-            if cfg.singles_structure == "put":
-                deployed = sum(abs(l.units) * l.S0 for l in rec.legs if not l.is_index and l.kind == "put")
+            if cfg.singles_structure == "put":   # the long put only (a short spread wing is not deployed notional)
+                deployed = sum(abs(l.units) * l.S0 for l in rec.legs if not l.is_index and l.kind == "put"
+                               and l.bucket == cfg.single_put_delta)
             else:
                 deployed = sum(abs(l.units) * l.S0 for l in rec.legs if not l.is_index and l.kind == "call"
-                               and (cfg.singles_structure != "vertical" or l.bucket == cfg.long_delta))
+                               and (cfg.singles_structure != "vertical" or l.bucket == cfg.long_delta)
+                               and (cfg.singles_structure != "straddle" or l.bucket == 50))
         else:
             deployed = book
         S0 = float(self.spy.loc[t0])
@@ -321,6 +364,16 @@ class Backtest:
             if cfg.index_notional_mode == "vega":
                 sv = np.nanmedian([l.iv for l in rec.legs if not l.is_index]) if any(not l.is_index for l in rec.legs) else iv_s
                 vscale = float(sv / iv_s) if np.isfinite(sv) and iv_s > 0 else 1.0
+            elif cfg.index_notional_mode == "gamma":
+                # dollar gamma per $ notional at a fixed delta is phi(z)/(IV*sqrt(T)): match the index leg's
+                # to the long single legs' -> index notional x IV_index_leg x sum_i(w_i / IV_i)
+                is_put = cfg.singles_structure == "put"
+                longs = [l for l in rec.legs if not l.is_index and l.units != 0 and l.iv > 0
+                         and ((l.kind == "put" and l.bucket == cfg.single_put_delta) if is_put else (l.kind == "call" and l.bucket == cfg.long_delta))]
+                if longs:
+                    w_ = np.array([abs(l.units) * l.S0 for l in longs]); inv_ = np.array([1.0 / l.iv for l in longs])
+                    sig_i = self._spy_put_iv_at(t0, iv_s) * cfg.short_put_iv_mult if is_put else self._index_iv(iv_s, t0)
+                    vscale = float(sig_i * np.sum(w_ * inv_) / np.sum(w_))
             units = self._round_units(deployed * cfg.index_notional_scale * vscale / S0, S0, deployed, True)
             lot = 100.0 if cfg.index_instrument == "SPY" else (MES_MULT if deployed < config.MES_MAX_SHORT_NOTIONAL else ES_MULT) * SPX_PER_SPY
             n_idx = units * S0 / (lot * self.uni.raw_price("SPY", t0))

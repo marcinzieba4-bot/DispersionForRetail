@@ -128,6 +128,14 @@ takes its intra-cycle mark loss before the regime switches. Drawdowns are
 short and V-shaped (496 days at the longest, which is the 2015-16 grind),
 which is also why vol targeting and breakers hurt it.
 
+**Candidate defensive change** (not yet in production; "Making the dispersion
+sleeve more defensive"): size the put wing by 2-year median SPY IV / IV at
+entry and switch event selling off in corr-lo months. On the same data that
+takes the dispersion sleeve's worst month from -17.9% to -8.3% and the
+book's max drawdown from -25.1% to -21.7% at the same CAGR. Leg
+weighting (gamma / vega / theta), single-name put spreads and iron flies
+did not help.
+
 **Honest expectation** (see the critical review): CAGR 14-16% at Sharpe
 0.9-1.1 with a drawdown near 25-30% at k=1, after the survivorship of a
 long search, in-sample correlation thresholds, and fills that remain
@@ -2272,6 +2280,109 @@ p < 0.01, and the result survives trimming and the multiple-testing
 hurdle; the size of the edge is overstated by the search, the
 in-sample thresholds and the model's fills, which is why the realistic
 expectation is two-thirds of the table.
+
+### Making the dispersion sleeve more defensive (`results/defensive*.csv`, `results/defensive.txt`)
+
+`scripts/run_defensive.py`: production settings (vol-path marks, the
+smoothed and lagged gates, third-Friday cycle, realistic retail costs,
+split hedge), complete cycles 2007-02 .. 2026-11-20. The sleeve is PW + CO
++ EV at 3.75x with cash on equity, compounded per cycle as on the site.
+The book is DefensiveBook at k=1. The base put wing reproduces the
+production leg to the dollar ($92,637 vs $92,638 at 2026-11-20). New
+engine knobs: `index_notional_mode="gamma"`,
+`single_put_short_delta` / `single_put_wing_iv_mult`,
+`straddle_wing_delta`, and `iv_budget` (with `_floor`, `_cap` and
+`_threshold`).
+
+**Leg weighting, the theory.** The strike rule fixes d1 at the delta's
+z-score, so per $ of notional at a given delta: vol-point vega is
+phi(z)·sqrt(T) for every underlying, dollar gamma is phi(z)/(IV·sqrt(T)),
+and theta scales with IV. Notional matching at equal delta (production)
+is therefore already **vega-neutral**. Gamma-neutral needs index notional
+× IV_index_leg / IV_single (0.6-0.85, highest in the high-correlation
+months the put wing trades). The engine's `index_notional_mode="vega"`
+(single IV / index IV, the "vega-matched ~1.5x" row of the vega-tilt
+table) is really a theta / premium match.
+
+| sleeve variant (3.75x) | CAGR | vol | Sharpe | maxDD | worst month | worst 12m | 2008 | 2020 | Sharpe 07-16 / 17-26 | book Sharpe / maxDD / worst m |
+|---|---|---|---|---|---|---|---|---|---|---|
+| **production** (index notional = vega-neutral) | 6.8% | 9.6% | 0.73 | -22.6% | -17.9% | -14.7% | -1% | +16% | 0.55 / 0.94 | 1.10 / -25.1% / -14.9% |
+| PW index x1.5 (theta match) | 8.7% | 11.2% | 0.80 | -26.8% | -17.2% | -15.5% | -2% | +34% | 0.64 / 0.98 | 1.15 / -26.8% / -14.2% |
+| PW gamma-neutral index | 6.3% | 9.7% | 0.68 | -21.8% | -18.3% | -14.6% | -5% | +12% | 0.48 / 0.91 | 1.07 / -25.1% / -15.3% |
+| PW index x0.75 | 5.8% | 9.3% | 0.66 | -21.6% | -18.4% | -14.5% | -1% | +8% | 0.47 / 0.87 | 1.05 / -25.1% / -15.4% |
+| PW 25/10 single-name put spreads | 5.5% | 9.3% | 0.62 | -24.0% | -14.8% | -17.7% | -9% | +24% | 0.48 / 0.75 | 1.00 / -31.0% / -13.4% |
+| PW 25/5 single-name put spreads | 5.7% | 9.2% | 0.64 | -22.7% | -16.2% | -16.7% | -7% | +21% | 0.50 / 0.79 | 1.02 / -29.8% / -13.1% |
+| PW 25/10 spreads + long SPY 10d put | 1.1% | 10.5% | 0.16 | -34.5% | -28.1% | -28.9% | -23% | +10% | -0.12 / 0.51 | 0.71 / -35.6% / -25.4% |
+| PW base at x0.67 (same average size as IV sizing) | 6.3% | 8.2% | 0.78 | -17.0% | -13.3% | -10.0% | +1% | +12% | 0.66 / 0.91 | 1.11 / -25.1% / -13.1% |
+| **PW entry-IV sizing** (x clip(2y median SPY IV / IV, 0.25, 1), mean 0.67) | 6.2% | 7.7% | 0.82 | -15.2% | -8.3% | -8.1% | +6% | +7% | 0.79 / 0.86 | 1.11 / -25.1% / -13.1% |
+| PW entry-IV sizing, floor 0.5 | 6.2% | 8.0% | 0.79 | -15.4% | -10.9% | -8.2% | +3% | +10% | 0.71 / 0.88 | 1.11 / -25.1% / -13.1% |
+| PW cut only above 2x median IV (fitted, mean 0.89) | 6.9% | 8.7% | 0.81 | -15.8% | -8.3% | -8.7% | +10% | +8% | 0.75 / 0.87 | 1.13 / -25.1% / -13.1% |
+| EV iron fly, 20d wings | 3.0% | 9.0% | 0.37 | -22.5% | -19.4% | -18.8% | -7% | +8% | 0.17 / 0.61 | 0.88 / -21.9% / -16.4% |
+| EV iron fly, 10d wings | 4.7% | 9.1% | 0.55 | -21.7% | -18.1% | -15.6% | -2% | +12% | 0.37 / 0.76 | 0.98 / -22.1% / -15.1% |
+| **EV off in corr-lo months** | 7.3% | 9.3% | 0.80 | -22.6% | -17.9% | -14.7% | -1% | +21% | 0.50 / 1.16 | 1.15 / -21.7% / -14.9% |
+| **PW entry-IV sizing + EV off in corr-lo** | 6.7% | 7.3% | 0.92 | -12.3% | -8.3% | -5.0% | +6% | +12% | 0.73 / 1.11 | 1.17 / -21.7% / -10.6% |
+| PW cut above 2x median IV + EV off in corr-lo (fitted) | 7.3% | 8.3% | 0.89 | -12.3% | -8.3% | -4.5% | +10% | +12% | 0.69 / 1.11 | 1.18 / -21.7% / -10.5% |
+
+Book CAGR: production 17.1%, entry-IV sizing 16.4%, the two combinations
+17.0% and 17.7%. Full columns (CVaR, Covid and 2025 windows, each wing
+alone) are in `results/defensive.txt`.
+
+What it says:
+
+* **Leg weighting does not make the put wing defensive.** Shrinking the
+  index leg toward gamma-neutral lowers the mean and the Sharpe and
+  leaves the drawdown where it is (-21.8% vs -22.6%). The worst cycle is
+  not the crash: it is the one entered on 2008-11-21, the day after the
+  low. The long single-name puts were bought at peak IV and lost to the
+  rebound and the vol crush (-12.1% of the sleeve), while the short index
+  put lost little. More index (theta match) raises CAGR and Sharpe but
+  deepens the drawdown, so it is a return lever, not a defensive one.
+* **Single-name put spreads are worse.** The short index 25d put stays
+  uncapped while the single-name payoff is capped at the 10d (or 5d)
+  strike, so the wing turns net short the crash. The 2025 tariff window
+  goes from -5% to -15%, and the book drawdown from -25% to -30/-31%.
+  Buying a SPY 10d put to close that gap costs more than the wing earns.
+* **Iron flies on the event straddles cost more than they save.** 20d
+  wings take EV from +3.6% to -0.2%/yr. They do cut the Covid drawdown
+  (book -24.9% -> -21.8%), but the book Sharpe falls to 0.88-0.98.
+* **Entry-IV sizing of the put wing is the defensive lever.** Sizing it by
+  the 2-year median SPY IV over IV at entry (floor 0.25, cap 1, not tuned)
+  halves the worst month (-17.9% -> -8.3%) and worst 12 months (-14.7% ->
+  -8.1%), and raises the sleeve Sharpe 0.73 -> 0.82. About half of that
+  is just trading a third smaller. The base at the same average size
+  (x0.67) has a -13.3% worst month and Sharpe 0.78; the rest is timing.
+  The 11 cycles entered with SPY IV above 2x its median earned +1.2% of
+  the sleeve in total, yet hold its worst (-12.1%, Nov 2008) and best
+  (+9.2%, Mar 2020) cycles: high variance, no mean. The cost is 2020
+  (+16% -> +7%), and the gain sits in 2007-16 (Sharpe 0.55 -> 0.79; 2017-26
+  0.94 -> 0.86). Cap 1.5 changes nothing (in corr-hi months IV is almost
+  always above its median); floor 0.5 keeps less of the gain.
+* **Cutting only above 2x median IV** keeps the production return (6.9%
+  vs 6.8%) with the same -8.3% worst month. The threshold was read off the
+  cycle table above, so it is fitted, not tested.
+* **EV off when the call wing is on (corr-lo)** removes the short
+  single-name straddles exactly when the call wing is long single-name
+  vol and idiosyncratic moves are large. Sleeve Sharpe 0.73 -> 0.80,
+  Covid window -4.9% -> -3.2%, book drawdown -25.1% -> -21.7% (the Covid
+  cycle was entered in corr-lo) and Calmar 0.68 -> 0.81. The evidence is
+  almost all 2017-26 (Sharpe 0.94 -> 1.16). Only 11 corr-lo cycles fall in
+  2007-16, where EV earned and the gate cost 0.05 of Sharpe. Treat it as
+  plausible, not proven.
+* **Together** (entry-IV sizing + EV gate, both untuned): sleeve Sharpe
+  0.92, maxDD -12.3%, worst month -8.3%, worst 12m -5.0%, both halves
+  better than production. DefensiveBook at k=1: CAGR 17.0% vs 17.1%,
+  Sharpe 1.17 vs 1.10, maxDD -21.7% vs -25.1%, worst month -10.6% vs
+  -14.9%, 2008 +4% vs -3%. This is a candidate for production, not yet
+  adopted (`monthly_run.py` and the site are unchanged).
+
+Caveats: 59 put-wing cycles, 11 of them at extreme IV; vol-path marks
+move every strike's IV by the same ratio (no skew dynamics), which
+matters for the spread and iron-fly wings; and the 10d single-name put
+skew (1.10x ATM) is from one low-skew day of the live chain, with 1.05x
+as the sensitivity (worse). Separately, `third_fridays` accepts a last
+data date up to three days before an expiry Friday, so a run on the
+Tuesday-Thursday of expiry week treats that day as the expiry. This
+section therefore stops at the last complete cycle.
 
 ### Are the numbers real? A critical check (read this before trading)
 
