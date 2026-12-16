@@ -4,7 +4,7 @@ Candidates are built from the dispersion sleeve's own parts (single-name puts, t
 legs, the correlation gates) and benchmarked against two real-priced tail hedges (PPUT: long SPX 5% OTM put;
 VXTH: 30-delta VIX calls), and against the classic dispersion trade (long single-name OTM strangles, short the
 XSP ATM straddle from real PUT and BXM prices), put-spread dispersion (single-name 25/10 spreads against the XSP 25/10
-spread), and delta-hedged long and short correlation. Production settings: vol-path marks, third-Friday cycle, realistic retail costs,
+spread), delta-hedged long and short correlation, and single-name puts with only the XSP side delta-hedged. Production settings: vol-path marks, third-Friday cycle, realistic retail costs,
 complete cycles through END. Every candidate at 1x fixed notional ($1M on $1M), ex cash, so P&L is additive and
 can be rescaled to a common cost budget.
 
@@ -43,6 +43,9 @@ PSD = dict(singles_structure="put", short_wing_delta=None, single_put_delta=25, 
            single_put_iv_mult=1.05, single_put_skew_fit=(0.006, 0.17), single_put_wing_iv_mult=1.135,
            single_put_wing_skew_fit=(0.045, 0.60), index_legs=(("RXM", +1, 1.0), ("BXMD", +1, 1.0)),
            put_delta=10, put_iv_mult=1.29, put_notional_scale=1.0, hedge_freq=None, hedge_scope="book")
+# long single-name 25d puts left unhedged, the short XSP 25d put (real RXM + BXMD) delta-hedged with SPY
+PWX = dict(singles_structure="put", short_wing_delta=None, single_put_delta=25, single_put_iv_mult=1.05, single_put_skew_fit=(0.006, 0.17),
+           index_legs=(("RXM", +1, 1.0), ("BXMD", +1, 1.0)), hedge_freq="D", hedge_scope="index")
 VARIANTS = {   # name: (overrides, mask)
     "single 25d puts, unhedged": ({**PUTS, "single_put_delta": 25, "single_put_iv_mult": 1.05}, "ALL"),
     "single 10d puts, unhedged": ({**PUTS, "single_put_delta": 10, "single_put_iv_mult": 1.10}, "ALL"),
@@ -84,6 +87,20 @@ VARIANTS = {   # name: (overrides, mask)
     "long corr: same, XSP side 1.5x, delta-hedged daily":
         (dict(singles_structure="straddle", singles_sign=-1, index_legs=(("PUT", -1, 1.0), ("BXM", -1, 1.0)), index_notional_scale=1.5,
               hedge_freq="D", hedge_scope="book"), "ALL"),
+    # only the XSP side delta-hedged (hedge_scope "index": index legs hedged with SPY, single-name legs left unhedged)
+    "XSP-hedged: long single 25d puts, short XSP 25d put hedged daily, 1:1": (PWX, "ALL"),
+    "XSP-hedged: same, XSP hedged weekly": ({**PWX, "hedge_freq": "W"}, "ALL"),
+    "XSP-hedged: same, XSP side 2x, hedged daily": ({**PWX, "index_notional_scale": 2.0}, "ALL"),
+    "XSP-hedged: long single 25d puts, short XSP ATM put hedged daily, 1:1": ({**PWX, "index_legs": (("PUT", +1, 1.0),)}, "ALL"),
+    "XSP-hedged: long single 25/10 spreads, short XSP 25/10 spread hedged daily, 1:1": ({**PSD, "hedge_freq": "D", "hedge_scope": "index"}, "ALL"),
+    "XSP-hedged: same spreads, XSP hedged weekly": ({**PSD, "hedge_freq": "W", "hedge_scope": "index"}, "ALL"),
+    **{f"XSP-hedged: same, XSP hedged weekly, hedge day +{o}": ({**PWX, "hedge_freq": "W", "hedge_offset": o}, "ALL") for o in (1, 2, 3, 4)},
+    "XSP-hedged: same, XSP side 2x, hedged weekly": ({**PWX, "index_notional_scale": 2.0, "hedge_freq": "W"}, "ALL"),
+    "leg: short XSP 25d put alone, hedged daily": ({**PWX, "singles_scale": 0.0}, "ALL"),
+    "leg: short XSP 25d put alone, hedged weekly": ({**PWX, "singles_scale": 0.0, "hedge_freq": "W"}, "ALL"),
+    "leg: short XSP ATM put alone, hedged daily": ({**PWX, "singles_scale": 0.0, "index_legs": (("PUT", +1, 1.0),)}, "ALL"),
+    "leg: short XSP 25/10 put spread alone, hedged daily": ({**PSD, "singles_scale": 0.0, "hedge_freq": "D", "hedge_scope": "index"}, "ALL"),
+    "leg: long single 25d puts alone, skew-fit": ({**PWX, "index_notional_scale": 0.0}, "ALL"),
     "leg: long single 25/10 put spreads alone": ({**PSD, "index_notional_scale": 0.0, "put_notional_scale": 0.0}, "ALL"),
     "leg: short XSP 25/10 put spread alone": ({**PSD, "singles_scale": 0.0}, "ALL"),
     "check: short XSP 25d put, real (RXM + BXMD)": (dict(singles_scale=0.0, index_legs=(("RXM", +1, 1.0), ("BXMD", +1, 1.0)), hedge_freq=None), "ALL"),
@@ -204,6 +221,9 @@ def equity(parts):
 PUT = "SPX 5% OTM put (PPUT, real), unhedged"
 WINGS_NOW = D["PW base (notional = vega-neutral)"] + D["CO base"] + D["EV base (short straddles)"]
 WINGS_DEF = D["PW entry-IV sizing"] + D["CO base"] + D["EV off in corr-lo"]   # the defensive wings from run_defensive.py
+# long single-name 25d puts unhedged + short XSP 25d put delta-hedged weekly; the mean of the five hedge-day phases,
+# i.e. a fifth of the hedge rebalanced every day, so no single weekday's luck drives the result
+XWK = sum(L[k] for k in ["XSP-hedged: same, XSP hedged weekly"] + [f"XSP-hedged: same, XSP hedged weekly, hedge day +{o}" for o in (1, 2, 3, 4)]) / 5.0
 PROPOSALS = {
     "current sleeve (wings at 3.75x)": [(3.75, WINGS_NOW)],
     "A: SPX 5% OTM puts, 1x notional": [(1.0, L[PUT])],
@@ -211,6 +231,10 @@ PROPOSALS = {
     "C: puts 1x + defensive wings 1x": [(1.0, L[PUT]), (1.0, WINGS_DEF)],
     "D: puts 1.5x + defensive wings 1x": [(1.5, L[PUT]), (1.0, WINGS_DEF)],
     "E: puts 2x + defensive wings 2x": [(2.0, L[PUT]), (2.0, WINGS_DEF)],
+    "F: single puts + XSP put hedged weekly (staggered), 1x": [(1.0, XWK)],
+    "G: F at 2x": [(2.0, XWK)],
+    "H: F 1x + defensive wings 1x": [(1.0, XWK), (1.0, WINGS_DEF)],
+    "I: F 2x + defensive wings 1x": [(2.0, XWK), (1.0, WINGS_DEF)],
 }
 spy_m = metrics.monthly_returns(spy); P, Y = {}, {}
 for n, parts in PROPOSALS.items():

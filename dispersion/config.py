@@ -136,6 +136,7 @@ class StrategyConfig:
     # hedging scope: "book" (net dollar-delta of everything -> SPY), "split" (each single hedged with its
     # own stock, index legs with SPY), "singles" (per-name stock only), "index" (SPY for index legs only)
     hedge_scope: str = "book"
+    hedge_offset: int = 0           # shift the weekly hedge days by this many trading days (robustness of the hedge phase)
     # index sizing: "notional" (= singles notional x index_notional_scale; at equal delta this is already
     # vol-point vega neutral), "vega" (x median single IV / SPY IV: really a theta / premium match), or
     # "gamma" (x index-leg IV x notional-weighted mean of 1 / single long-leg IV: dollar-gamma neutral)

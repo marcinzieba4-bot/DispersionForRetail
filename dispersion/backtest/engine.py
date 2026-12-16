@@ -540,7 +540,7 @@ class Backtest:
                     iv_d = ivpath.loc[d].to_numpy(dtype=float) if ivpath is not None else ivv
                     px = np.where(is_put, bs.put_price(S, K, T_rem, iv_d, r, qq), bs.call_price(S, K, T_rem, iv_d, r, qq))
                     mark += float(np.sum(units * px))
-                    if d < t1 and k % hedge_every == 0:
+                    if d < t1 and (k + cfg.hedge_offset) % hedge_every == 0:
                         dl = np.where(is_put, bs.put_delta(S, K, T_rem, iv_d, r, qq), bs.call_delta(S, K, T_rem, iv_d, r, qq))
                         dd_leg = units * dl * S
                         scope = cfg.hedge_scope
@@ -562,7 +562,7 @@ class Backtest:
                 if cbo and not dead:
                     for c, bi, bt, n in cbs:
                         mark += n * (float(c["idx"].loc[d]) / bi - float(c["tr"].loc[d]) / bt)
-                    if d < t1 and k % hedge_every == 0 and cfg.hedge_scope != "singles":
+                    if d < t1 and (k + cfg.hedge_offset) % hedge_every == 0 and cfg.hedge_scope != "singles":
                         for l, ks in zip(cbo, cb_strikes):
                             dd = 0.0
                             for (kind, kk, sg_), Kk in zip(CBOE_LEGS[l.ticker], ks):
@@ -570,7 +570,7 @@ class Backtest:
                                 dd += sg_ * dl
                             # l.units = -sign*units: a short index position (sign=-1 -> units>0) holds the index's legs short
                             dollar_delta += (-l.units) * dd * S_spy * cfg.index_hedge_mult
-                if d < t1 and k % hedge_every == 0 and not dead:
+                if d < t1 and (k + cfg.hedge_offset) % hedge_every == 0 and not dead:
                     target = -dollar_delta / S_spy
                     trn = abs(target - hedge_sh) * S_spy
                     cash -= trn * cfg.costs.hedge_bp

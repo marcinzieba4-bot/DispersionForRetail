@@ -146,7 +146,9 @@ the GFC and 5-8% in 2022, and it cost 1.4-2.9%/yr. Put-spread dispersion
 (long single-name 25/10 spreads, short the XSP 25/10 spread) is about
 crash-neutral, with or without delta hedging: realised correlation does rise
 in a sell-off, but the index put finishes in the money more reliably than the
-single names do.
+single names do. Delta-hedging only the XSP leg keeps the single-name crash
+payoff and carries about zero (+1.4%/yr with the wings), but it makes a
+third of the index put's payoff in a fast crash like Sep-Nov 2008.
 
 **Honest expectation** (see the critical review): CAGR 14-16% at Sharpe
 0.9-1.1 with a drawdown near 25-30% at k=1, after the survivorship of a
@@ -2574,6 +2576,43 @@ notional, ex cash:
   realised vol rose faster than the index's. It pays the correlation
   premium the rest of the time (-2% to -3%/yr).
 
+**Delta-hedging only the XSP side.** Here the long single-name 25d puts (or
+25/10 spreads) stay unhedged, and only the short XSP 25d put (real RXM +
+BXMD) is delta-hedged with SPY (engine `hedge_scope="index"`). The single
+names keep their crash payoff, and the index side earns the variance
+premium instead of the full put premium. At 1x notional, ex cash:
+
+| at 1x notional | carry / yr | corr SPX | GFC | Sep-Nov 2008 | Covid | 2022 | tariffs 2025 |
+|---|---|---|---|---|---|---|---|
+| *short XSP 25d put, unhedged* | +2.3% | +0.64 | -14% | -24% | -23% | -3% | -11% |
+| *short XSP 25d put, hedged daily* | +0.7% | +0.35 | -4% | -8% | -1% | -2% | -5% |
+| *short XSP 25d put, hedged weekly* | +1.7% | +0.32 | -2% | -10% | -5% | +0% | -6% |
+| *long single 25d puts, unhedged* | -3.2% | -0.82 | +18% | +18% | +22% | +7% | +9% |
+| single puts + XSP put hedged daily, 1:1 | -2.5% | -0.66 | +14% | +11% | +22% | +5% | +4% |
+| single puts + XSP put hedged weekly, 1:1 (range over the 5 hedge weekdays) | -1.0% to -2.1% | -0.6 | +16% to +24% | +8% to +12% | +18% to +22% | +4% to +10% | +1% to +4% |
+| single puts + XSP put hedged weekly, XSP side 2x | +0.2% | -0.31 | +14% | -2% | +13% | +7% | -3% |
+| single puts + XSP ATM put (PUT) hedged daily | -2.5% | -0.68 | +14% | +13% | +20% | +6% | +6% |
+| single 25/10 spreads + XSP 25/10 spread hedged daily / weekly | -1.6% / -1.3% | -0.6 | +4% / +5% | +4% / +5% | +7% / +5% | +3% / +4% | +1% / -0% |
+| SPX 5% OTM put (PPUT), for reference | -3.1% | -0.66 | +19% | +27% | +21% | +2% | +8% |
+
+* **Hedging the XSP side works as intended, and it gives up most of the
+  income.** The short put's crash loss falls from 24% to 8-10% in
+  Sep-Nov 2008, and from 23% to 1-5% in Covid. But it earns +0.7%/yr
+  hedged daily and +1.7%/yr hedged weekly, against +2.3% unhedged. That
+  pays for a fifth to a half of the single-name puts' 3.2%/yr.
+* **Hedged daily, it is no better than the index put** at the same
+  3%/yr cost: SPY+ maxDD -44.6% vs -42.8%, Sep-Nov 2008 +13% vs +26%.
+* **Weekly hedging earns 0.7-1.3%/yr more than daily in every five-year
+  block** (2007-11, 2012-16, 2017-21, 2022-26). That is SPX's short-term
+  mean reversion: a daily hedge pays for daily moves that partly reverse
+  within the week. It loses more in trending crashes (Sep-Nov 2008 -10%
+  vs -8%, Covid -5% vs -1%). It also depends on the hedge day: across the
+  five weekday phases the cost is 1.0-2.1%/yr and the GFC payoff +16% to
+  +24% (engine knob `hedge_offset`). The honest version is a staggered
+  hedge, a fifth rebalanced every day, which equals the mean of the five
+  phases. That is F in the sleeve table below.
+* Put spreads cap the payoff again: +4-5% in Sep-Nov 2008.
+
 The sleeve, with cash on equity and compounded per cycle:
 
 | sleeve | CAGR | vol | maxDD | corr SPX | SPX down >5% months (hit rate) | SPX worst 10 | Sep-Nov 2008 | Covid | 2022 | Aug 2024 | tariffs 2025 | SPY+ CAGR / maxDD / worst month |
@@ -2584,6 +2623,10 @@ The sleeve, with cash on equity and compounded per cycle:
 | **C: puts 1x + defensive wings 1x** | **-0.4%** | 5.7% | -37.9% | -0.67 | **+2.7% (84%)** | +3.8% | **+26.9%** | **+21.5%** | +5.0% | +2.0% | +7.5% | 9.3% / -41.0% / -9.1% |
 | D: puts 1.5x + defensive wings 1x | -2.2% | 8.1% | -57.0% | -0.68 | +3.8% (76%) | +5.3% | +42.3% | +32.1% | +6.1% | +2.9% | +11.5% | 7.8% / -34.2% / -9.0% |
 | E: puts 2x + defensive wings 2x | -2.8% | 11.0% | -66.6% | -0.68 | +5.1% (84%) | +7.1% | +56.4% | +43.4% | +8.9% | +3.6% | +14.5% | 7.7% / -26.8% / -9.4% |
+| F: single 25d puts + XSP 25d put hedged weekly (staggered), 1x | +0.1% | 6.2% | -35.6% | -0.69 | +3.1% (88%) | +4.8% | +9.5% | +19.6% | +8.3% | +2.3% | +2.8% | 9.5% / -42.4% / -11.3% |
+| G: F at 2x | -1.9% | 12.2% | -60.8% | -0.69 | +5.9% (88%) | +9.3% | +19.2% | +39.0% | +16.1% | +4.2% | +4.9% | 8.2% / -30.5% / -10.3% |
+| H: F 1x + defensive wings 1x | +1.4% | 7.0% | -29.8% | -0.64 | +3.3% (84%) | +5.1% | +7.7% | +20.2% | +10.3% | +2.0% | +1.8% | 10.9% / -41.3% / -11.0% |
+| I: F 2x + defensive wings 1x | -0.6% | 12.9% | -57.8% | -0.67 | +6.2% (88%) | +9.6% | +17.4% | +39.6% | +18.1% | +3.9% | +3.8% | 9.6% / -30.8% / -10.4% |
 
 "Defensive wings" are the put wing with entry-IV sizing, the call wing,
 and event selling off in corr-lo (previous section). Yearly figures are in
@@ -2602,6 +2645,16 @@ and event selling off in corr-lo (previous section). Yearly figures are in
   its worst year (puts bought after the crash are expensive). It is
   insurance: judge it with the portfolio it protects (SPY+ maxDD -41% for
   C, -27% for E, against -55%), not on its own.
+* **F-I (single-name puts, XSP side hedged weekly) carry better and
+  protect less in fast crashes.** H earns +1.4%/yr, with GFC +29% and
+  2022 +10% (C: +26% and +5%). But it makes +8% in Sep-Nov 2008 against
+  C's +27%, +2% in the 2025 tariff drop against +7.5%, and its SPY+ worst
+  month is -11.0% against -9.1%. G and I match E in the GFC (+53% to +56%
+  vs +48%) for 1-2%/yr less, but make a third of E's Sep-Nov 2008 payoff.
+  They also need 30 single-name puts a month and a daily-tranche SPY hedge,
+  where C needs one index put. For a sleeve that must rise when SPX falls
+  fast, C stays ahead. H fits better if slow bear markets matter more and
+  some carry is wanted.
 * Implementation: SPX / XSP / SPY puts about 5% OTM on the monthly
   expiry, held to expiry and rolled on the third Friday, notional 1x the
   sleeve's equity (one SPY or XSP put is about $69k of notional, so a
