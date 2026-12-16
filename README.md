@@ -140,7 +140,9 @@ did not help.
 wings are not one (correlation to SPX -0.07, -10% in Sep-Nov 2008). Monthly
 SPX 5% OTM puts at 1x the sleeve's notional, financed by the wings at 1x,
 rise in 84% of SPX's >5% down months, gain 27% in Sep-Nov 2008 and 21% in
-Covid, and cost 0.4%/yr.
+Covid, and cost 0.4%/yr. The classic dispersion trade (long single-name
+OTM strangles, short the XSP ATM straddle) is no hedge: it lost 10-17% in
+the GFC and 5-8% in 2022, and it cost 1.4-2.9%/yr.
 
 **Honest expectation** (see the critical review): CAGR 14-16% at Sharpe
 0.9-1.1 with a drawdown near 25-30% at k=1, after the survivorship of a
@@ -2443,6 +2445,40 @@ in corr-lo (-4% in Covid).
   but gives up a third of the 2008 payoff. VIX calls are the most
   explosive per dollar but lose in slow bears (2022 -14%) and are not in
   the engine.
+
+**The opposite bet, classic dispersion: long single-name OTM strangles,
+short the XSP ATM straddle.** This is short correlation, the same family as
+the sleeve's wings, but always on and with the index sold at the money.
+The index legs are real Cboe prices: PUT minus its T-bill collateral is
+the short ATM put, and BXM minus the S&P 500 TR is the short ATM call.
+Monthly on the third Friday, held to expiry, at 1x notional ex cash:
+
+| at 1x notional | carry / yr | corr SPX | SPX down >5% months | GFC | Sep-Nov 2008 | Covid | 2022 | tariffs 2025 |
+|---|---|---|---|---|---|---|---|---|
+| long single 25d strangles, short XSP ATM straddle, unhedged | -2.9% | +0.07 | -1.2% | -17% | -12% | -2% | -8% | -5% |
+| same, delta-hedged weekly | -1.4% | -0.01 | -0.2% | -11% | -0% | +1% | -7% | -4% |
+| same, vega-matched (index 0.80x), delta-hedged | -1.9% | -0.09 | +0.1% | -10% | +1% | +2% | -5% | -2% |
+| single 10d strangles, vega-matched (index 0.44x), delta-hedged | -2.1% | -0.15 | +0.2% | -3% | +2% | +5% | -6% | -1% |
+| *leg: short XSP ATM put (PUT, real)* | +5.9% | +0.86 | -5.7% | -40% | -38% | -31% | -15% | -17% |
+| *leg: short XSP ATM call (BXM, real)* | -5.4% | -0.73 | +1.7% | +27% | +10% | +5% | +8% | +4% |
+| *leg: long single 25d puts* | -3.4% | -0.82 | +3.4% | +18% | +18% | +22% | +7% | +9% |
+| SPX 5% OTM put (PPUT), for reference | -3.1% | -0.66 | +2.4% | +19% | +27% | +21% | +2% | +8% |
+| current dispersion wings at 1x, for reference | +1.4% | -0.07 | +0.2% | +2% | -3% | -1% | +2% | -1% |
+
+* **It does not rise when SPX falls.** The short ATM index put is in the
+  money from the first point down and lost 31-38% in Covid and Sep-Nov
+  2008. The long single-name 25d puts start 5-10% out of the money (more
+  when IV is high) and gained only 18-22%: correlation goes to 1 in a crash, so the stocks fall
+  together and their spread does not close the gap. Correlation to SPX is
+  about zero in every version, and 100% SPY with it overlaid at 3%/yr has
+  a deeper drawdown (-58% to -67%) than SPY alone (-55%).
+* **It does not pay for itself either.** The short ATM put earned 5.9%/yr,
+  but the short ATM call cost 5.4%/yr in the 2007-2026 bull market, so the
+  straddle nets about +0.5%/yr, and the single-name puts cost 3.4%/yr (the
+  calls about break even). The correlation premium sits in the index's OTM
+  put skew, sold when implied correlation is high. The production put wing
+  does that (+1.4%/yr at 1x, about flat in crashes); an always-on ATM
+  straddle does not.
 
 The sleeve, with cash on equity and compounded per cycle:
 

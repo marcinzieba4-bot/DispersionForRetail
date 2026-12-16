@@ -2,7 +2,8 @@
 
 Candidates are built from the dispersion sleeve's own parts (single-name puts, the index put via real Cboe
 legs, the correlation gates) and benchmarked against two real-priced tail hedges (PPUT: long SPX 5% OTM put;
-VXTH: 30-delta VIX calls). Production settings: vol-path marks, third-Friday cycle, realistic retail costs,
+VXTH: 30-delta VIX calls), and against the classic dispersion trade (long single-name OTM strangles, short the
+XSP ATM straddle from real PUT and BXM prices). Production settings: vol-path marks, third-Friday cycle, realistic retail costs,
 complete cycles through END. Every candidate at 1x fixed notional ($1M on $1M), ex cash, so P&L is additive and
 can be rescaled to a common cost budget.
 
@@ -30,6 +31,10 @@ BASE = dict(cycle="third_friday", dividends=True, fixed_notional=True, equity=1e
 PUTS = dict(singles_structure="put", short_wing_delta=None, index_notional_scale=0.0, hedge_freq=None)
 LONGCOR = dict(index_legs=(("RXM", -1, 1.0), ("BXMD", -1, 1.0)), singles_structure="put", short_wing_delta=None, singles_sign=-1,
                single_put_delta=25, single_put_iv_mult=1.05, hedge_scope="split", hedge_freq="W")
+# classic dispersion (short correlation): long single-name OTM strangles, short the XSP/SPX ATM straddle at real Cboe prices
+# (PUT index - cash = short ATM put, BXM - S&P 500 TR = short ATM call; both monthly, third Friday, held to expiry)
+DISP = dict(singles_structure="wings", long_delta=25, single_put_delta=25, short_wing_delta=None, single_put_iv_mult=1.05,
+            iv_mult_long=1.0, index_legs=(("PUT", +1, 1.0), ("BXM", +1, 1.0)), hedge_scope="book")
 VARIANTS = {   # name: (overrides, mask)
     "single 25d puts, unhedged": ({**PUTS, "single_put_delta": 25, "single_put_iv_mult": 1.05}, "ALL"),
     "single 10d puts, unhedged": ({**PUTS, "single_put_delta": 10, "single_put_iv_mult": 1.10}, "ALL"),
@@ -45,6 +50,12 @@ VARIANTS = {   # name: (overrides, mask)
     "SPX 5% OTM put (PPUT, real), unhedged": (dict(singles_scale=0.0, index_legs=(("PPUT", +1, 1.0),), hedge_freq=None), "ALL"),
     "SPX 5% OTM put, entry-IV sizing (cap 1)": (dict(singles_scale=0.0, index_legs=(("PPUT", +1, 1.0),), hedge_freq=None, iv_budget=True), "ALL"),
     "SPX 5% OTM put, entry-IV sizing (cap 2)": (dict(singles_scale=0.0, index_legs=(("PPUT", +1, 1.0),), hedge_freq=None, iv_budget=True, iv_budget_cap=2.0), "ALL"),
+    "short corr: long single 25d strangles, short XSP ATM straddle, unhedged": ({**DISP, "hedge_freq": None}, "ALL"),
+    "short corr: long single 25d strangles, short XSP ATM straddle, delta-hedged": ({**DISP, "hedge_freq": "W"}, "ALL"),
+    "short corr: same, vega-matched (index x0.80), delta-hedged": ({**DISP, "hedge_freq": "W", "index_notional_scale": 0.80}, "ALL"),
+    "short corr: long single 10d strangles, short XSP ATM straddle, vega-matched (x0.44), delta-hedged":
+        ({**DISP, "long_delta": 10, "single_put_delta": 10, "single_put_iv_mult": 1.135, "single_put_skew_fit": (0.045, 0.60),
+          "hedge_freq": "W", "index_notional_scale": 0.44}, "ALL"),
 }
 _G = {}
 
@@ -78,6 +89,10 @@ L = pd.read_csv(LEGS, index_col=0, parse_dates=True).loc[:END]; days = L.index
 # real VIX-call overlay: VXTH minus the S&P 500 total return it holds, on $1M
 vx = cboe_index("VXTH").reindex(days).ffill(); tr = sp500_tr().reindex(days).ffill()
 L["VIX 30d calls (VXTH - SPTR, real)"] = (1e6 * (vx.pct_change() - tr.pct_change()).fillna(0.0)).cumsum()
+# the XSP ATM straddle seller on its own, real: PUT minus its T-bill collateral, BXM minus the S&P 500 TR it holds
+from dispersion.data.cboe import short_call_pnl_panel
+for nm, ix in (("short XSP ATM put alone (PUT - cash, real)", "PUT"), ("short XSP ATM call alone (BXM - SPTR, real)", "BXM")):
+    pp = short_call_pnl_panel(ix, days); L[nm] = (1e6 * (pp["idx"].pct_change() - pp["tr"].pct_change()).fillna(0.0)).cumsum()
 # the current dispersion sleeve's wings at 1x, for reference
 D = pd.read_csv(RESULTS / "defensive_legs_VOLVUE.csv", index_col=0, parse_dates=True).reindex(days).ffill().fillna(0.0)
 L["current sleeve wings (PW + CO + EV), 1x"] = D["PW base (notional = vega-neutral)"] + D["CO base"] + D["EV base (short straddles)"]
@@ -109,7 +124,7 @@ BUDGET = 3.0   # % of equity per year spent on the hedge, ex cash (cash yield ~1
 rows, rows_n = {}, {}
 for k in L.columns:
     h = hedge_stats(L[k]); rows[k] = h
-    sc = BUDGET / -h["carry_yr"] if h["carry_yr"] < -0.05 else np.nan
+    sc = BUDGET / -h["carry_yr"] if h["carry_yr"] < -0.05 and not k.startswith("short XSP ATM") else np.nan   # components, not hedges
     rows_n[k] = dict(scale=sc, **(hedge_stats(L[k], sc) if np.isfinite(sc) else {}))
 T, Tn = pd.DataFrame(rows).T, pd.DataFrame(rows_n).T
 spx_ep = {n: float((spy.loc[:b].iloc[-1] / spy.loc[:a].iloc[-1] - 1) * 100) for n, a, b in EPIS}
