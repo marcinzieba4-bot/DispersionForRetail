@@ -142,3 +142,34 @@ def test_iv_budget_threshold_keeps_full_size_below_it(monkeypatch):
     after = lambda res: [m.size_scale for m in res.months if m.entry >= pd.Timestamp("2020-06-01")]
     assert all(abs(s - 1.0) < 1e-12 for s in after(Backtest(_cfg(iv_budget=True, iv_budget_threshold=0.4, end="2020-12-31"), u, iv).run()))
     assert all(abs(s - 0.5) < 1e-12 for s in after(Backtest(_cfg(iv_budget=True, iv_budget_threshold=0.6, end="2020-12-31"), u, iv).run()))
+
+
+def test_single_put_backspread_ratio(monkeypatch):
+    u, iv = make_universe()
+    monkeypatch.setattr("dispersion.backtest.engine.R.fedfunds_daily", lambda idx: pd.Series(0.0, index=idx))
+    m = Backtest(_cfg(singles_structure="put", short_wing_delta=None, single_put_delta=10, single_put_short_delta=25,
+                      single_put_short_ratio=0.5, index_notional_scale=0.0, hedge_freq=None), u, iv).run().months[0]
+    puts = [l for l in m.legs if not l.is_index and l.kind == "put"]
+    lo, sh = [l for l in puts if l.bucket == 10], [l for l in puts if l.bucket == 25]
+    assert len(lo) == len(sh) == 16
+    for a, b in zip(lo, sh):
+        assert a.units > 0 and abs(b.units + 0.5 * a.units) < 1e-9 and a.K < b.K
+
+
+def test_single_put_skew_fit_prices_off_name_skew(monkeypatch):
+    u, iv = make_universe()
+    monkeypatch.setattr("dispersion.backtest.engine.R.fedfunds_daily", lambda idx: pd.Series(0.0, index=idx))
+
+    class SkewIV(FlatIV):
+        def field_panel(self, field):
+            p = self._p * 100.0
+            if field == "iv_skew_30":
+                return p * 0.10            # skew / ATM = 0.10 for every name
+            return p
+    siv = SkewIV(list(iv._p.columns.drop("SPY")), iv._p.index)
+    kw = dict(singles_structure="put", short_wing_delta=None, single_put_delta=10, index_notional_scale=0.0, hedge_freq=None)
+    m = Backtest(_cfg(single_put_skew_fit=(0.045, 0.60), **kw), u, siv).run().months[0]
+    ivs = {round(l.iv, 10) for l in m.legs if l.kind == "put"}
+    assert ivs == {round(0.30 * (1 + 0.045 + 0.06), 10)}
+    m0 = Backtest(_cfg(single_put_skew_fit=(0.045, 0.60), **kw), u, iv).run().months[0]   # no skew field: fixed multiplier
+    assert {round(l.iv, 10) for l in m0.legs if l.kind == "put"} == {round(0.30 * 1.10, 10)}

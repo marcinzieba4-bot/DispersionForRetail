@@ -143,6 +143,10 @@ class StrategyConfig:
     # defensive variants
     single_put_short_delta: int | None = None  # "put" structure: also SELL a single-name put here (25/10 put spread)
     single_put_wing_iv_mult: float = 1.10      # that short put's IV / ATM put IV (live chain: 10d ~1.06-1.10x ATM)
+    single_put_short_ratio: float = 1.0        # short-put units per long-put unit (0.5 with long 10d / short 25d = 2:1 backspread)
+    # time-varying single-name put skew: long put IV / ATM put IV = 1 + a + b * (VolVue iv_skew_30 / iv_mean_30) of the
+    # name at entry, replacing single_put_iv_mult. Live chain Oct 2026, 17 names: 10d (0.045, 0.60), 25d (0.006, 0.17)
+    single_put_skew_fit: tuple | None = None
     straddle_wing_delta: int | None = None     # "straddle" structure: buy a call and a put at this delta (iron fly)
     straddle_wing_call_iv_mult: float = 1.0
     straddle_wing_put_iv_mult: float = 1.10

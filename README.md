@@ -136,6 +136,12 @@ book's max drawdown from -25.1% to -21.7% at the same CAGR. Leg
 weighting (gamma / vega / theta), single-name put spreads and iron flies
 did not help.
 
+**As a crash hedge instead** ("A convex defensive sleeve"): the dispersion
+wings are not one (correlation to SPX -0.07, -10% in Sep-Nov 2008). Monthly
+SPX 5% OTM puts at 1x the sleeve's notional, financed by the wings at 1x,
+rise in 84% of SPX's >5% down months, gain 27% in Sep-Nov 2008 and 21% in
+Covid, and cost 0.4%/yr.
+
 **Honest expectation** (see the critical review): CAGR 14-16% at Sharpe
 0.9-1.1 with a drawdown near 25-30% at k=1, after the survivorship of a
 long search, in-sample correlation thresholds, and fills that remain
@@ -2383,6 +2389,94 @@ as the sensitivity (worse). Separately, `third_fridays` accepts a last
 data date up to three days before an expiry Friday, so a run on the
 Tuesday-Thursday of expiry week treats that day as the expiry. This
 section therefore stops at the last complete cycle.
+
+### A convex defensive sleeve: what pays when SPX falls (`results/convex*.csv`, `results/convex.txt`)
+
+`scripts/run_convex.py`. The goal changes here from return to hedging: a
+sleeve that rises strongly when SPX falls, with CAGR near zero or slightly
+negative. Same production settings (vol-path marks, third-Friday cycle,
+realistic costs), complete cycles 2007-02 .. 2026-11-20, every candidate
+at 1x fixed notional ex cash. The candidates are built from the sleeve's
+own parts (single-name puts, the index put from real Cboe legs, the
+correlation gates) and benchmarked against two real-priced tail hedges:
+PPUT (long SPX 5% OTM put, monthly) and VXTH minus the S&P 500 total
+return (30-delta VIX calls). For a fair comparison each candidate is
+scaled to the same cost, **3% of equity a year ex cash**; "SPY+" is 100%
+SPY with the scaled hedge overlaid. SPX over the windows: GFC -55%,
+Sep-Nov 2008 -39%, Covid -34%, 2022 -24%, tariffs 2025 -19%. SPY alone:
+CAGR 10.2%, maxDD -55.2%, worst month -16.5%.
+
+| hedge, scaled to 3%/yr | cost at 1x | scale | SPX down >5% months | SPX worst 10 months | GFC | Sep-Nov 2008 | Covid | 2022 | tariffs 2025 | SPY+ maxDD / worst month |
+|---|---|---|---|---|---|---|---|---|---|---|
+| **SPX 5% OTM put (PPUT, real prices)** | -3.1% | 1.0x | +2.4% | +3.5% | +19% | +26% | +20% | +2% | +8% | -42.8% / -9.0% |
+| SPX 5% OTM put, entry-IV sizing | -2.3% | 1.3x | +2.7% | +3.8% | +14% | +18% | +21% | +4% | +8% | -46.1% / -9.3% |
+| single-name 25d puts, unhedged | -3.4% | 0.9x | +3.0% | +4.1% | +15% | +16% | +20% | +6% | +8% | -44.7% / -9.6% |
+| single-name 10d puts, skew 1.10x (flat, as measured Oct 2026) | -1.1% | 2.8x | +6.3% | +8.9% | +35% | +32% | +56% | +6% | +15% | -32.5% / -10.6% |
+| single-name 10d puts, time-varying skew (fitted) | -2.3% | 1.3x | +2.7% | +3.8% | +13% | +14% | +25% | +1% | +7% | -46.6% / -10.8% |
+| single-name 10d puts, skew 1.20x | -2.9% | 1.0x | +2.1% | +2.9% | +8% | +11% | +20% | +0% | +5% | -49.1% / -10.9% |
+| single-name 25d puts, delta-hedged | -1.3% | 2.3x | +2.4% | +3.8% | +25% | +19% | +18% | +1% | +10% | -40.8% / -15.5% |
+| long correlation (long idx 25d put, short single 25d puts), always | -2.3% | 1.3x | -0.7% | -1.6% | -17% | +2% | -5% | -3% | +2% | -62.4% / -18.5% |
+| VIX 30d calls (VXTH, real), benchmark | -1.6% | 1.9x | +9.3% | +16.8% | +40% | +47% | +122% | -14% | +20% | -41.1% / -11.8% |
+
+At 1x, carrying about zero: the 2:1 single-name 10d/25d backspread
+(+8% in Covid, -2% in 2022), 10d puts bought only when VIX < 20 (+0.2%/yr,
+but +20% in Covid and nothing in Sep-Nov 2008), and long correlation only
+in corr-lo (-4% in Covid).
+
+* **The single-name advantage is a skew artefact.** Single-name put skew
+  is flat and correlation goes to 1 in a crash, so a basket of OTM
+  single-name puts looks like a cheaper index put. At the 1.10x 10d skew
+  measured on the live chain, it is twice as efficient as PPUT. But that
+  day was unusually flat: VolVue single-name skew/ATM was 0.03, against a
+  2006-2026 median of 0.15 (SPY 0.41 vs 0.52). Across the 17 names,
+  10d IV / ATM = 1.045 + 0.60 x skew/ATM (correlation 0.87; new engine knob
+  `single_put_skew_fit`). Priced with that history (median about 1.13x),
+  the 10d basket costs 2.3%/yr at 1x instead of 1.1%, and it is less
+  efficient than the real index put. The 5d rows in `results/convex.txt`
+  use an uncalibrated 1.15x and are not reliable.
+* **Long correlation is not crash-convex.** Weekly-hedged long index put
+  vol against short single-name put vol lost in Covid and the GFC: the
+  single names' realised vol rose with the index's.
+* **The index put is the hedge.** Real-priced, one ticket, and it pays in
+  every window, including the slow ones (2022 +2%, tariffs +8%). Sizing it
+  by entry IV (a fixed premium budget) helps crashes that start from calm
+  but gives up a third of the 2008 payoff. VIX calls are the most
+  explosive per dollar but lose in slow bears (2022 -14%) and are not in
+  the engine.
+
+The sleeve, with cash on equity and compounded per cycle:
+
+| sleeve | CAGR | vol | maxDD | corr SPX | SPX down >5% months (hit rate) | SPX worst 10 | Sep-Nov 2008 | Covid | 2022 | Aug 2024 | tariffs 2025 | SPY+ CAGR / maxDD / worst month |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| current (dispersion wings at 3.75x) | +6.8% | 9.6% | -22.6% | -0.07 | +1.0% (56%) | +1.3% | -9.8% | -1.8% | +7.5% | -4.8% | -3.1% | 15.2% / -57.4% / -26.5% |
+| A: SPX 5% OTM puts, 1x notional | -1.7% | 5.4% | -46.5% | -0.67 | +2.5% (72%) | +3.5% | +28.8% | +21.0% | +3.2% | +2.2% | +8.5% | 7.8% / -42.5% / -9.0% |
+| B: puts 1x + current wings 1x | -0.3% | 5.8% | -36.3% | -0.66 | +2.7% (84%) | +3.8% | +25.7% | +20.5% | +5.0% | +0.9% | +7.4% | 9.3% / -41.7% / -9.1% |
+| **C: puts 1x + defensive wings 1x** | **-0.4%** | 5.7% | -37.9% | -0.67 | **+2.7% (84%)** | +3.8% | **+26.9%** | **+21.5%** | +5.0% | +2.0% | +7.5% | 9.3% / -41.0% / -9.1% |
+| D: puts 1.5x + defensive wings 1x | -2.2% | 8.1% | -57.0% | -0.68 | +3.8% (76%) | +5.3% | +42.3% | +32.1% | +6.1% | +2.9% | +11.5% | 7.8% / -34.2% / -9.0% |
+| E: puts 2x + defensive wings 2x | -2.8% | 11.0% | -66.6% | -0.68 | +5.1% (84%) | +7.1% | +56.4% | +43.4% | +8.9% | +3.6% | +14.5% | 7.7% / -26.8% / -9.4% |
+
+"Defensive wings" are the put wing with entry-IV sizing, the call wing,
+and event selling off in corr-lo (previous section). Yearly figures are in
+`results/convex_sleeve_years_VOLVUE.csv`; C: 2008 +20%, 2009 -12%, 2021
+-7%, other years between -4% and +8%.
+
+* The current sleeve is not a hedge: overlaid on SPY it makes the drawdown
+  worse (-57% vs -55%) and the worst month much worse (-26.5% vs -16.5%).
+* **C does what a defensive sleeve should.** It rises in 84% of the months
+  SPX falls more than 5% (+2.7% on average), gains 27% in Sep-Nov 2008 and
+  21% in Covid, and costs 0.4%/yr. The wings at 1x pay for most of the
+  puts' bleed without denting the crash payoff. D and E buy more
+  protection at -2.2% and -2.8%/yr.
+* The price is a long bleed in bull markets: the sleeve on its own falls
+  38% (C) to 67% (E) peak to trough between 2009 and 2019, and 2009 is
+  its worst year (puts bought after the crash are expensive). It is
+  insurance: judge it with the portfolio it protects (SPY+ maxDD -41% for
+  C, -27% for E, against -55%), not on its own.
+* Implementation: SPX / XSP / SPY puts about 5% OTM on the monthly
+  expiry, held to expiry and rolled on the third Friday, notional 1x the
+  sleeve's equity (one SPY or XSP put is about $69k of notional, so a
+  $100k sleeve holds 1-2 a month). The engine prices them off PPUT, so the index skew is in the
+  prices.
 
 ### Are the numbers real? A critical check (read this before trading)
 
