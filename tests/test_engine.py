@@ -173,3 +173,20 @@ def test_single_put_skew_fit_prices_off_name_skew(monkeypatch):
     assert ivs == {round(0.30 * (1 + 0.045 + 0.06), 10)}
     m0 = Backtest(_cfg(single_put_skew_fit=(0.045, 0.60), **kw), u, iv).run().months[0]   # no skew field: fixed multiplier
     assert {round(l.iv, 10) for l in m0.legs if l.kind == "put"} == {round(0.30 * 1.10, 10)}
+
+
+def test_single_put_wing_skew_fit_prices_the_short_put(monkeypatch):
+    u, iv = make_universe()
+    monkeypatch.setattr("dispersion.backtest.engine.R.fedfunds_daily", lambda idx: pd.Series(0.0, index=idx))
+
+    class SkewIV(FlatIV):
+        def field_panel(self, field):
+            p = self._p * 100.0
+            return p * 0.10 if field == "iv_skew_30" else p
+    siv = SkewIV(list(iv._p.columns.drop("SPY")), iv._p.index)
+    kw = dict(singles_structure="put", short_wing_delta=None, single_put_delta=25, single_put_short_delta=10,
+              index_notional_scale=0.0, hedge_freq=None)
+    m = Backtest(_cfg(single_put_skew_fit=(0.006, 0.17), single_put_wing_skew_fit=(0.045, 0.60), **kw), u, siv).run().months[0]
+    lo = {round(l.iv, 10) for l in m.legs if l.kind == "put" and l.units > 0}
+    sh = {round(l.iv, 10) for l in m.legs if l.kind == "put" and l.units < 0}
+    assert lo == {round(0.30 * (1 + 0.006 + 0.017), 10)} and sh == {round(0.30 * (1 + 0.045 + 0.06), 10)}

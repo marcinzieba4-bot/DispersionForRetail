@@ -3,7 +3,8 @@
 Candidates are built from the dispersion sleeve's own parts (single-name puts, the index put via real Cboe
 legs, the correlation gates) and benchmarked against two real-priced tail hedges (PPUT: long SPX 5% OTM put;
 VXTH: 30-delta VIX calls), and against the classic dispersion trade (long single-name OTM strangles, short the
-XSP ATM straddle from real PUT and BXM prices). Production settings: vol-path marks, third-Friday cycle, realistic retail costs,
+XSP ATM straddle from real PUT and BXM prices), put-spread dispersion (single-name 25/10 spreads against the XSP 25/10
+spread), and delta-hedged long and short correlation. Production settings: vol-path marks, third-Friday cycle, realistic retail costs,
 complete cycles through END. Every candidate at 1x fixed notional ($1M on $1M), ex cash, so P&L is additive and
 can be rescaled to a common cost budget.
 
@@ -35,6 +36,13 @@ LONGCOR = dict(index_legs=(("RXM", -1, 1.0), ("BXMD", -1, 1.0)), singles_structu
 # (PUT index - cash = short ATM put, BXM - S&P 500 TR = short ATM call; both monthly, third Friday, held to expiry)
 DISP = dict(singles_structure="wings", long_delta=25, single_put_delta=25, short_wing_delta=None, single_put_iv_mult=1.05,
             iv_mult_long=1.0, index_legs=(("PUT", +1, 1.0), ("BXM", +1, 1.0)), hedge_scope="book")
+# put-spread dispersion: long single-name 25/10 put spreads, short the XSP 25/10 put spread. Index 25d put: real Cboe
+# (RXM + BXMD, as the production put wing); index 10d put: model, iv_put_30 x 1.29 = SPY IV at the engine's 10d strike
+# on the live chain (Dec 2026; 25d 1.15x). Single-name IVs: time-varying skew fits (25d and 10d) from the live chain.
+PSD = dict(singles_structure="put", short_wing_delta=None, single_put_delta=25, single_put_short_delta=10,
+           single_put_iv_mult=1.05, single_put_skew_fit=(0.006, 0.17), single_put_wing_iv_mult=1.135,
+           single_put_wing_skew_fit=(0.045, 0.60), index_legs=(("RXM", +1, 1.0), ("BXMD", +1, 1.0)),
+           put_delta=10, put_iv_mult=1.29, put_notional_scale=1.0, hedge_freq=None, hedge_scope="book")
 VARIANTS = {   # name: (overrides, mask)
     "single 25d puts, unhedged": ({**PUTS, "single_put_delta": 25, "single_put_iv_mult": 1.05}, "ALL"),
     "single 10d puts, unhedged": ({**PUTS, "single_put_delta": 10, "single_put_iv_mult": 1.10}, "ALL"),
@@ -56,6 +64,31 @@ VARIANTS = {   # name: (overrides, mask)
     "short corr: long single 10d strangles, short XSP ATM straddle, vega-matched (x0.44), delta-hedged":
         ({**DISP, "long_delta": 10, "single_put_delta": 10, "single_put_iv_mult": 1.135, "single_put_skew_fit": (0.045, 0.60),
           "hedge_freq": "W", "index_notional_scale": 0.44}, "ALL"),
+    "put-spread disp: long single 25/10 spreads, short XSP 25/10 spread, 1:1": (PSD, "ALL"),
+    "put-spread disp: same, XSP side 0.5x": ({**PSD, "index_notional_scale": 0.5, "put_notional_scale": 0.5}, "ALL"),
+    "put-spread disp: same, XSP side 1.5x": ({**PSD, "index_notional_scale": 1.5, "put_notional_scale": 1.5}, "ALL"),
+    "put-spread disp: same, 1:1, high-correlation entries only": (PSD, "HI"),
+    "put-spread disp: same, 1:1, delta-hedged": ({**PSD, "hedge_freq": "W"}, "ALL"),
+    "put-spread disp: same, 1:1, XSP 10d IV x1.20": ({**PSD, "put_iv_mult": 1.20}, "ALL"),
+    "put-spread disp: same, 1:1, XSP 10d IV x1.40": ({**PSD, "put_iv_mult": 1.40}, "ALL"),
+    "put-spread disp: same, 1:1, single 10d IV 0.045 lower": ({**PSD, "single_put_wing_skew_fit": (0.0, 0.60)}, "ALL"),
+    "put-spread long corr: short single 25/10 spreads, long XSP 25/10 spread, 1:1":
+        ({**PSD, "singles_sign": -1, "index_legs": (("RXM", -1, 1.0), ("BXMD", -1, 1.0)), "put_delta": None,
+          "short_put_delta": 10, "short_put_iv_mult": 1.29}, "ALL"),
+    "put-spread disp: same, 1:1, delta-hedged daily": ({**PSD, "hedge_freq": "D"}, "ALL"),
+    "put-spread disp: same, XSP side 0.5x, delta-hedged": ({**PSD, "index_notional_scale": 0.5, "put_notional_scale": 0.5, "hedge_freq": "W"}, "ALL"),
+    "textbook dispersion: long single ATM straddles, short XSP ATM straddle, delta-hedged daily":
+        (dict(singles_structure="straddle", index_legs=(("PUT", +1, 1.0), ("BXM", +1, 1.0)), hedge_freq="D", hedge_scope="book"), "ALL"),
+    "long corr: long XSP ATM straddle, short single ATM straddles, delta-hedged daily":
+        (dict(singles_structure="straddle", singles_sign=-1, index_legs=(("PUT", -1, 1.0), ("BXM", -1, 1.0)), hedge_freq="D", hedge_scope="book"), "ALL"),
+    "long corr: same, XSP side 1.5x, delta-hedged daily":
+        (dict(singles_structure="straddle", singles_sign=-1, index_legs=(("PUT", -1, 1.0), ("BXM", -1, 1.0)), index_notional_scale=1.5,
+              hedge_freq="D", hedge_scope="book"), "ALL"),
+    "leg: long single 25/10 put spreads alone": ({**PSD, "index_notional_scale": 0.0, "put_notional_scale": 0.0}, "ALL"),
+    "leg: short XSP 25/10 put spread alone": ({**PSD, "singles_scale": 0.0}, "ALL"),
+    "check: short XSP 25d put, real (RXM + BXMD)": (dict(singles_scale=0.0, index_legs=(("RXM", +1, 1.0), ("BXMD", +1, 1.0)), hedge_freq=None), "ALL"),
+    "check: short XSP 25d put, model x1.15": (dict(singles_scale=0.0, index_notional_scale=0.0, short_put_delta=25, short_put_iv_mult=1.15,
+                                                    hedge_freq=None), "ALL"),
 }
 _G = {}
 
@@ -73,7 +106,8 @@ if not args.report_only:
     sig = build_signals(uni, iv)
     b = sig.bcor.rolling(5).mean(); v = sig.vix.rolling(5).mean()
     LO = ((b < 0.30) & (v < 0.20)).shift(1).fillna(False).astype(bool); CALM = (v < 0.20).shift(1).fillna(False).astype(bool)
-    _G.update(uni=uni, iv=iv, masks={"ALL": None, "LO": LO, "CALM": CALM})
+    HI = (b.rolling(504, min_periods=250).rank(pct=True) > 0.75).shift(1).fillna(False).astype(bool)   # the put wing's gate
+    _G.update(uni=uni, iv=iv, masks={"ALL": None, "LO": LO, "CALM": CALM, "HI": HI})
     old = pd.read_csv(LEGS, index_col=0, parse_dates=True) if LEGS.exists() else pd.DataFrame()
     todo = [k for k in VARIANTS if k not in old.columns]; print("to run:", len(todo), flush=True)
     new = {}

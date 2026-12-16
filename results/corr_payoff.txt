@@ -1,0 +1,45 @@
+Single-name vs index puts at expiry, 2007-02-16 .. 2026-11-20, 237 cycles, top 30 names, % of notional
+
+Who finishes in the money, by SPX's return over the cycle:
+             cycles  SPX %  realised corr  x-sect disp %  names ITM 25d %  names ITM 10d %  index ITM 25d %
+bucket                                                                                                     
+SPX < -10%      7.0  -16.9            0.7           10.8             81.2             63.3            100.0
+-10% to -5%    16.0   -6.7            0.5            7.1             64.9             37.4            100.0
+-5% to -2%     23.0   -3.5            0.5            7.0             44.4             19.6             73.9
+-2% to +2%     81.0    0.3            0.3            6.5             23.7              6.7              2.5
++2% to +5%     79.0    3.3            0.3            6.2              7.8              2.3              0.0
+> +5%          31.0    8.1            0.4            8.8              4.2              1.3              0.0
+all cycles    237.0    1.0            0.4            6.9             22.3              9.5             17.7
+
+25d puts: long the basket, short the index (payoffs and premiums per $1 notional each side):
+             basket put  index put  basket - index    of which dispersion    of which strike  basket prem  index prem  net P&L
+bucket                                                                                                                        
+SPX < -10%        11.64      12.75           -1.11                   0.97              -2.07         2.02        1.39    -1.74
+-10% to -5%        4.09       3.69            0.40                   2.16              -1.76         1.50        0.98    -0.12
+-5% to -2%         2.07       0.93            1.14                   1.77              -0.63         1.34        0.94     0.75
+-2% to +2%         0.80       0.01            0.79                   0.80              -0.01         1.27        0.82     0.34
++2% to +5%         0.26       0.00            0.26                   0.26               0.00         1.29        0.92    -0.11
+> +5%              0.20       0.00            0.20                   0.20               0.00         1.88        1.40    -0.28
+all cycles         1.20       0.72            0.49                   0.73              -0.24         1.40        0.97     0.05
+
+25/10 put spreads: long the basket's, short the index's:
+             basket spread  index spread  basket - index    of which dispersion    of which strike  basket prem  index prem  net P&L
+bucket                                                                                                                              
+SPX < -10%            3.95          3.52            0.44                  -0.34               0.77         1.03        0.65     0.05
+-10% to -5%           2.40          2.20            0.20                   0.75              -0.55         0.79        0.45    -0.15
+-5% to -2%            1.31          0.84            0.46                   1.02              -0.55         0.69        0.43     0.20
+-2% to +2%            0.59          0.01            0.59                   0.59              -0.01         0.66        0.37     0.30
++2% to +5%            0.20          0.00            0.20                   0.20               0.00         0.65        0.42    -0.03
+> +5%                 0.13          0.00            0.13                   0.13               0.00         0.98        0.65    -0.21
+all cycles            0.69          0.34            0.36                   0.43              -0.07         0.72        0.44     0.08
+
+Payoff per $1 of premium over all cycles (below 1 = the buyer lost):
+single 25d puts         0.86
+index 25d put           0.74
+single 25/10 spreads    0.96
+index 25/10 spread      0.76
+
+Correlation of the cycle's net P&L with SPX return, realised correlation and cross-sectional dispersion:
+                  spx  real_corr  xs_disp
+put_disp_pnl     0.03      -0.04     0.18
+spread_disp_pnl -0.24       0.01     0.06

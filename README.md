@@ -142,7 +142,11 @@ SPX 5% OTM puts at 1x the sleeve's notional, financed by the wings at 1x,
 rise in 84% of SPX's >5% down months, gain 27% in Sep-Nov 2008 and 21% in
 Covid, and cost 0.4%/yr. The classic dispersion trade (long single-name
 OTM strangles, short the XSP ATM straddle) is no hedge: it lost 10-17% in
-the GFC and 5-8% in 2022, and it cost 1.4-2.9%/yr.
+the GFC and 5-8% in 2022, and it cost 1.4-2.9%/yr. Put-spread dispersion
+(long single-name 25/10 spreads, short the XSP 25/10 spread) is about
+crash-neutral, with or without delta hedging: realised correlation does rise
+in a sell-off, but the index put finishes in the money more reliably than the
+single names do.
 
 **Honest expectation** (see the critical review): CAGR 14-16% at Sharpe
 0.9-1.1 with a drawdown near 25-30% at k=1, after the survivorship of a
@@ -2479,6 +2483,96 @@ Monthly on the third Friday, held to expiry, at 1x notional ex cash:
   put skew, sold when implied correlation is high. The production put wing
   does that (+1.4%/yr at 1x, about flat in crashes); an always-on ATM
   straddle does not.
+
+**Does dispersion pay when stocks fall together?** (`scripts/run_corr_payoff.py`,
+`results/corr_payoff.txt`). The intuition goes like this: in a sell-off,
+realised correlation rises, more single-name puts finish deep in the money,
+and index options carry an implied correlation premium. To test it, take each
+third-Friday cycle 2007-2026, the sleeve's 30 names and SPY, and place 25d and
+10d put strikes the way the engine does. The expiry payoffs and premiums below
+are per $1 of notional on each side, before costs. "Same-move basket" means
+every stock returns exactly what the index returned (correlation 1, beta 1).
+So "dispersion" is what the stocks' spread adds, and "strike" is what their
+further-OTM strikes (higher IV) take away.
+
+| SPX over the cycle | cycles | realised corr | stock dispersion | names ITM at 25d | index put ITM | basket 25d puts pay | index 25d put pays | of which dispersion | of which strike | net P&L, puts | net P&L, 25/10 spreads |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| below -10% | 7 | 0.66 | 10.8% | 81% | 100% | 11.6% | 12.8% | +1.0 | -2.1 | -1.74% | +0.05% |
+| -10% to -5% | 16 | 0.49 | 7.1% | 65% | 100% | 4.1% | 3.7% | +2.2 | -1.8 | -0.12% | -0.15% |
+| -5% to -2% | 23 | 0.50 | 7.0% | 44% | 74% | 2.1% | 0.9% | +1.8 | -0.6 | +0.75% | +0.20% |
+| -2% to +2% | 81 | 0.33 | 6.5% | 24% | 3% | 0.8% | 0.0% | +0.8 | -0.0 | +0.34% | +0.30% |
+| +2% to +5% | 79 | 0.30 | 6.2% | 8% | 0% | 0.3% | 0.0% | +0.3 | 0.0 | -0.11% | -0.03% |
+| above +5% | 31 | 0.37 | 8.8% | 4% | 0% | 0.2% | 0.0% | +0.2 | 0.0 | -0.28% | -0.21% |
+| all cycles | 237 | 0.36 | 6.9% | 22% | 18% | 1.2% | 0.7% | +0.7 | -0.2 | +0.05% | +0.08% |
+
+* **The premise holds, and it does not help.** In the 7 cycles where SPX
+  fell more than 10%, realised correlation doubled and 81% of single-name
+  puts finished in the money. But the index put finished in the money
+  every time: averaging removes the idiosyncratic noise, and some stocks
+  rise even in a crash month. In the Covid cycle every one of the 30 puts
+  finished in the money, and the basket still paid 27.2% against the
+  index put's 28.5%, because single-name strikes sit further out.
+* **Correlation goes up, and so does dispersion.** Stocks fall together,
+  not identically: the cross-sectional spread of returns rose from 6.5%
+  to 10.8%. The basket's dispersion bonus is still there in a crash (+1.0),
+  but the strike placement costs more (-2.1). The net P&L is uncorrelated
+  with realised correlation (-0.04 for puts, +0.01 for spreads).
+* **The implied correlation premium is real, and it is paid for crash
+  insurance.** Index 25d puts returned 0.74 per $1 of premium, single-name
+  25d puts 0.86 (spreads: 0.76 vs 0.96). The short-index side collects
+  that in flat and mildly down months, and gives it back (puts) or breaks
+  even (spreads) in the crash months. Index puts carry the premium because
+  they are the instrument that reliably pays in a crash, so you cannot
+  collect it and own the crash payoff at the same time.
+
+**Put spreads and delta hedging, in the engine** (retail costs, real Cboe
+25d index put from RXM + BXMD, XSP 10d put at 1.29x ATM IV: SPY's IV at
+the engine's 10d strike on the live chain, Dec 2026, where 25d was 1.15x;
+single-name 25d and 10d IVs from the time-varying skew fits). At 1x
+notional, ex cash:
+
+| at 1x notional | carry / yr | corr SPX | SPX down >5% months | GFC | Sep-Nov 2008 | Aug 2011 | Covid | 2022 | at 3%/yr: Sep-Nov 2008 / Covid, SPY+ maxDD |
+|---|---|---|---|---|---|---|---|---|---|
+| long single 25/10 put spreads, short XSP 25/10 spread, 1:1 | -1.2% | -0.43 | +0.6% | -0% | -2% | +3% | +3% | +3% | -6% / +9%, -57% |
+| same, XSP 10d IV at 1.20x / 1.40x | -0.1% / -2.5% | -0.43 | +0.7% / +0.4% | +2% / -3% | -2% / -3% | +3% | +4% / +3% | +4% / +1% | |
+| same, XSP side 0.5x | -1.6% | -0.73 | +0.9% | +3% | +2% | +3% | +3% | +4% | +5% / +6%, -52% |
+| same, XSP side 1.5x | -0.7% | -0.19 | +0.2% | -3% | -7% | +2% | +4% | +1% | -30% / +17%, -70% |
+| same, 1:1, high-correlation entries only | -0.4% | -0.22 | +0.3% | -3% | -1% | +1% | -0% | +1% | |
+| same, 1:1, delta-hedged weekly / daily | -0.5% / -0.4% | -0.22 / -0.17 | +0.3% / +0.4% | -1% / -3% | -0% / -3% | +2% | +3% | -0% / +1% | |
+| same, XSP side 0.5x, delta-hedged weekly | -0.9% | -0.34 | +0.3% | -1% | +1% | +1% | +2% | +1% | +3% / +5%, -56% |
+| long single 25/10 put spreads alone | -2.0% | -0.84 | +1.2% | +6% | +7% | +3% | +3% | +5% | +11% / +4%, -49% |
+| long corr with spreads: short single 25/10, long XSP 25/10, 1:1 | -1.9% | +0.47 | -0.9% | -7% | +1% | -3% | -4% | -5% | |
+| textbook dispersion: long single ATM straddles, short XSP ATM straddle, delta-hedged daily | -1.6% | -0.08 | +0.5% | -12% | -3% | +6% | +4% | -2% | -5% / +7%, -66% |
+| long corr: long XSP ATM straddle, short single ATM straddles, delta-hedged daily | -2.2% | +0.10 | -0.9% | +3% | +2% | -7% | -5% | -2% | +2% / -6%, -58% |
+| same, XSP side 1.5x | -3.1% | -0.05 | -0.5% | +9% | +7% | -8% | -4% | +0% | +7% / -4%, -54% |
+| SPX 5% OTM put (PPUT), for reference | -3.1% | -0.66 | +2.4% | +19% | +27% | +8% | +21% | +2% | +26% / +20%, -43% |
+
+* **Put spreads make dispersion crash-neutral, not crash-positive.** Both
+  sides are capped, and in a deep crash each pays its full width, so the
+  net is the difference in widths. Single-name spreads are wider in % (the
+  higher IV pushes the 10d strike out), which is worth a little, but you
+  pay for that width up front. At 1:1 the 2008 crash cost 2%, and the
+  position is mildly defensive in ordinary down months (correlation to SPX
+  -0.43). Before costs the payoff study puts it at about +1%/yr. With retail
+  costs on 60 single-name option legs a month, and real index prices, it is
+  -0.1% to -1.2%/yr (-2.5% if the XSP 10d put costs 1.40x ATM), depending
+  mostly on what that put costs. The
+  model prices the index 25d put about 0.5%/yr richer than the real RXM +
+  BXMD legs, so the cheaper end is more likely.
+* **To make it pay in a crash you have to sell less XSP**, and then it is
+  just long single-name put spreads. Those are capped at their width, a few
+  percent per cycle: at the same 3%/yr cost they made +5% to +11% in
+  Sep-Nov 2008, against +26% for the index put.
+* **Delta hedging removes what was left of the hedge.** A delta-hedged
+  book earns gamma times realised variance minus theta. The correlation
+  effect is then the gap between realised and implied correlation, about
+  0.1-0.2 in a crash, applied to variance, instead of the whole index
+  move an unhedged put captures. Hedged, the put-spread version is flat in
+  crashes (-0.4% to -0.5%/yr). Even the pure long-correlation bet (long
+  XSP ATM straddle, short single-name straddles, hedged daily) made only
+  +2% to +7% in Sep-Nov 2008 and lost 4-5% in Covid, when single names'
+  realised vol rose faster than the index's. It pays the correlation
+  premium the rest of the time (-2% to -3%/yr).
 
 The sleeve, with cash on equity and compounded per cycle:
 

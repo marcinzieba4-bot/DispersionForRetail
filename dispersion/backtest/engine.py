@@ -197,18 +197,20 @@ class Backtest:
             return 1.0
         return float(np.clip(raw, self.cfg.iv_budget_floor, self.cfg.iv_budget_cap))
 
-    def _single_put_mult(self, n, t0) -> float:
-        """1 + a + b * skew/ATM of the name at entry (VolVue iv_skew_30 / iv_mean_30, <= 7 days stale), else single_put_iv_mult."""
-        a, b = self.cfg.single_put_skew_fit
+    def _single_put_mult(self, n, t0, fit=None, fallback=None) -> float:
+        """1 + a + b * skew/ATM of the name at entry (VolVue iv_skew_30 / iv_mean_30, <= 7 days stale), else the fixed
+        multiplier. Defaults: the long put (single_put_skew_fit, single_put_iv_mult)."""
+        a, b = fit or self.cfg.single_put_skew_fit
+        fallback = self.cfg.single_put_iv_mult if fallback is None else fallback
         if not hasattr(self.iv, "field_panel"):
-            return self.cfg.single_put_iv_mult
+            return fallback
         if not hasattr(self, "_skew_rel"):
             self._skew_rel = self.iv.field_panel("iv_skew_30") / self.iv.field_panel("iv_mean_30")
         if n in self._skew_rel.columns:
             v = self._skew_rel[n].loc[:t0].dropna()
             if len(v) and (t0 - v.index[-1]).days <= 7:
                 return float(1.0 + a + b * np.clip(float(v.iloc[-1]), -0.05, 0.5))
-        return self.cfg.single_put_iv_mult
+        return fallback
 
     def _spy_put_iv_at(self, t0, fallback: float) -> float:
         if not hasattr(self.iv, "field_panel"):
@@ -326,9 +328,11 @@ class Backtest:
                 costs += units * P_l * cm.single(30) + config.commission(n_contr, cm)
                 if cfg.single_put_short_delta:   # put spread: sell the further OTM put against the long one
                     K_ps = bs.put_strike_for_delta(S0, ivput, T, cfg.single_put_short_delta, r - qn)
-                    P_s = float(bs.put_price(S0, K_ps, T, ivput * cfg.single_put_wing_iv_mult, r, qn))
+                    wmult = (self._single_put_mult(n, t0, cfg.single_put_wing_skew_fit, cfg.single_put_wing_iv_mult)
+                             if cfg.single_put_wing_skew_fit else cfg.single_put_wing_iv_mult)
+                    P_s = float(bs.put_price(S0, K_ps, T, ivput * wmult, r, qn))
                     ru = cfg.single_put_short_ratio
-                    rec.legs.append(Leg(n, -sg * units * ru, K_ps, ivput * cfg.single_put_wing_iv_mult, S0, cfg.single_put_short_delta, False, P_s, kind="put", q=qn))
+                    rec.legs.append(Leg(n, -sg * units * ru, K_ps, ivput * wmult, S0, cfg.single_put_short_delta, False, P_s, kind="put", q=qn))
                     prem_paid -= sg * units * ru * P_s
                     costs += units * ru * P_s * cm.single(cfg.single_put_short_delta) + config.commission(n_contr * ru, cm)
                 continue
