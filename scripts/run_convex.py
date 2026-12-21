@@ -236,9 +236,9 @@ PROPOSALS = {
     "H: F 1x + defensive wings 1x": [(1.0, XWK), (1.0, WINGS_DEF)],
     "I: F 2x + defensive wings 1x": [(2.0, XWK), (1.0, WINGS_DEF)],
 }
-spy_m = metrics.monthly_returns(spy); P, Y = {}, {}
+spy_m = metrics.monthly_returns(spy); P, Y, EQ = {}, {}, {}
 for n, parts in PROPOSALS.items():
-    e = equity(parts); s = metrics.summary(e, spy); mr = metrics.monthly_returns(e); j = mr.index.intersection(spy_m.index)
+    e = equity(parts); s = metrics.summary(e, spy); EQ[n] = e; mr = metrics.monthly_returns(e); j = mr.index.intersection(spy_m.index)
     x, sx = mr[j], spy_m[j]
     row = dict(cagr=s["cagr"] * 100, vol=s["vol"] * 100, maxdd=s["maxdd"] * 100, worst_month=s["worst_month"] * 100, best_month=s["best_month"] * 100,
                corr_spx=float(np.corrcoef(x, sx)[0, 1]), spx_up=float(x[sx > 0].mean() * 100), spx_down=float(x[sx < 0].mean() * 100),
@@ -253,6 +253,7 @@ for n, parts in PROPOSALS.items():
 P, Y = pd.DataFrame(P).T, pd.DataFrame(Y).T
 Y.loc["SPY"] = {int(k): float(v) * 100 for k, v in metrics.yearly(spy).items()}
 P.to_csv(RESULTS / "convex_sleeve_VOLVUE.csv"); Y.to_csv(RESULTS / "convex_sleeve_years_VOLVUE.csv")
+pd.DataFrame(EQ).to_csv(RESULTS / "convex_sleeve_equity_VOLVUE.csv")   # daily equity of each sleeve, $1M start (for run_sleeve_mix.py)
 with open(RESULTS / "convex.txt", "a") as f:
     f.write("\nConvex sleeve proposals (cash on equity, compounded per cycle; 'SPY+' = 100% SPY with the sleeve overlaid):\n"
             + P.round(2).to_string() + "\n\nYearly, %:\n" + Y.round(1).to_string() + "\n")

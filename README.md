@@ -148,7 +148,9 @@ crash-neutral, with or without delta hedging: realised correlation does rise
 in a sell-off, but the index put finishes in the money more reliably than the
 single names do. Delta-hedging only the XSP leg keeps the single-name crash
 payoff and carries about zero (+1.4%/yr with the wings), but it makes a
-third of the index put's payoff in a fast crash like Sep-Nov 2008.
+third of the index put's payoff in a fast crash like Sep-Nov 2008. Combined
+with SPY ("SPY + sleeve H"), the mix that never lost more than 5% is 15% SPY,
+30% H and 55% T-bills: CAGR 3.1%, Calmar 0.63, against SPY's 0.18.
 
 **Honest expectation** (see the critical review): CAGR 14-16% at Sharpe
 0.9-1.1 with a drawdown near 25-30% at k=1, after the survivorship of a
@@ -2660,6 +2662,50 @@ and event selling off in corr-lo (previous section). Yearly figures are in
   sleeve's equity (one SPY or XSP put is about $69k of notional, so a
   $100k sleeve holds 1-2 a month). The engine prices them off PPUT, so the index skew is in the
   prices.
+
+### SPY + sleeve H: Calmar, and the mix that kept drawdowns within 5% (`results/sleeve_mix.txt`)
+
+`scripts/run_sleeve_mix.py`. Each portfolio holds w in SPY (total return), k
+in sleeve H and the rest in T-bills (FEDFUNDS). It is rebalanced every
+third-Friday cycle, and drawdowns are on daily marks, 2007-02 .. 2026-11.
+H's equity already earns cash on its collateral, so w + k <= 1 is a fully
+funded account. A grid search over w (step 1%) and k (step 2%) finds the
+highest CAGR under each drawdown cap. Letting the sleeve run on margin
+against the SPY holding (k up to 3x) changes nothing up to a 10% cap: the
+cap binds first.
+
+| portfolio | CAGR | vol | maxDD | Calmar | Sharpe over T-bills | worst month | GFC | Covid | 2022 |
+|---|---|---|---|---|---|---|---|---|---|
+| T-bills | 1.7% | 0.5% | 0% | - | - | 0% | +3% | +0% | +1% |
+| SPY | 10.2% | 15.5% | -55.2% | 0.18 | 0.61 | -16.5% | -55% | -34% | -25% |
+| H alone | 1.4% | 7.0% | -29.8% | 0.05 | 0.00 | -6.8% | +29% | +20% | +10% |
+| 100% SPY + H overlaid at 1x (margin) | 10.8% | 12.3% | -41.2% | 0.26 | 0.78 | -11.7% | -41% | -14% | -17% |
+| 50% SPY + 50% H | 6.4% | 6.2% | -21.3% | 0.30 | 0.80 | -5.4% | -21% | -7% | -8% |
+| **15% SPY + 30% H + 55% T-bills (maxDD <= 5%)** | **3.1%** | 2.0% | **-4.97%** | **0.63** | 0.75 | -1.6% | -1% | +1% | -0% |
+| 12% SPY + 24% H + 64% T-bills (<= 4%: a 1-point buffer) | 2.8% | 1.7% | -3.95% | 0.72 | 0.75 | -1.3% | -0% | +1% | -0% |
+| 30% SPY + 60% H + 10% T-bills (<= 10%) | 4.6% | 4.0% | -10.0% | 0.46 | 0.74 | -3.2% | -5% | +2% | -2% |
+| 48% SPY + 52% H (<= 20%) | 6.3% | 5.9% | -19.8% | 0.32 | 0.80 | -4.9% | -20% | -6% | -7% |
+
+* **H lifts SPY's Calmar** from 0.18 to 0.26 overlaid at 1x, to 0.30 at
+  50/50, and to 0.63 in the 5% mix. It also lifts the Sharpe over T-bills
+  from 0.61 to 0.75-0.80. On its own H earns slightly less than T-bills
+  (1.4% vs 1.7%): it is insurance, and it pays through the mix.
+* **A 5% cap leaves little room for SPY.** The binding stretch is
+  Sep 2008 - Mar 2009, when SPY fell 46% and H, weak in fast crashes,
+  rose only about 8-10%. So 55% sits in T-bills, and the mix earns 3.1%,
+  1.5 points over T-bills, with a worst month of -1.6%.
+* **The 5% mix sits on a knife edge.** One point more SPY (16%) or ten
+  points more H (40%) breaks the cap. The 4% target (12% / 24% / 64%)
+  leaves a buffer for 0.3%/yr.
+* **Out of sample, the cap holds only if the fit saw a GFC-class crash.**
+  Fitted on 2007-2016, the 15/30 mix stayed within -3.0% over 2017-2026 and
+  earned 4.6%. Fitted on 2017-2026, the search picks 29% SPY + 36% H,
+  which would have lost 11.2% in 2007-2016. The next crash can be worse
+  than any in the sample.
+* **C does the same at tight caps and worse at loose ones.** At a 4-5% cap,
+  C earns the same 2.9-3.1% (with more SPY: 23% SPY + 46% C). At 10% it
+  earns 4.0% against H's 4.6%, and at 20% 5.4% against 6.3%. H's carry
+  pays off once the cap allows more SPY.
 
 ### Are the numbers real? A critical check (read this before trading)
 
