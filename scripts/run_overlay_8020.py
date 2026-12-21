@@ -1,12 +1,12 @@
-"""80% SPY + 20% T-bills with sleeve H overlaid on margin: risk statistics, and the margin the sleeve's short legs need.
+"""80% SPY + 20% T-bills with sleeve H, C or both overlaid on margin: risk statistics, and the margin the sleeve's short legs need.
 
-Portfolio, rebalanced every third-Friday cycle:  r = 0.8 r_SPY + 0.2 r_cash + k (r_H - r_cash)
-k = H's notional as a multiple of the account (1x = the sleeve sized on the whole account, as in the sleeve tables).
+Portfolio, rebalanced every third-Friday cycle:  r = 0.8 r_SPY + 0.2 r_cash + k (r_sleeve - r_cash)
+k = the sleeve's notional as a multiple of the account (1x = the sleeve sized on the whole account, as in the sleeve tables).
 The sleeve takes no capital of its own: its long options are paid from the T-bills, its short options are margined
 against the SPY and T-bill holdings. Drawdowns on daily marks. Sleeve equity: results/convex_sleeve_equity_VOLVUE.csv.
 
-Margin (estimate, at each cycle's entry): the engine's month records for H's legs (F: single 25d puts + short XSP 25d
-put; wings: PW, CO, EV), with Cboe Reg-T rules for naked short options (index: premium + 15% of the underlying - OTM,
+Margin (estimate, at each cycle's entry): the engine's month records for the sleeves' legs (H = F + wings, C = A + wings;
+F: single 25d puts + short XSP 25d put; A: long SPX 5% OTM put; wings: PW, CO, EV), with Cboe Reg-T rules for naked short options (index: premium + 15% of the underlying - OTM,
 floor premium + 10%; single names: 20%, floor 10%; short straddle: the larger side + the other premium). Long-option
 premium is paid in cash. Portfolio margin needs much less; it is not modelled.
 Writes results/overlay_8020.txt, results/overlay_8020_VOLVUE.csv and results/overlay_margin_VOLVUE.csv (cached)."""
@@ -35,10 +35,15 @@ if ent[0] != days[0]:
 
 
 def curve(sl, w, k):
+    """sl: one sleeve's equity, or a list of (equity, k) for a blend (then k is ignored)."""
+    parts = sl if isinstance(sl, list) else [(sl, k)]
     out = pd.Series(np.nan, index=days); E = 1.0
     for t0, t1 in zip(ent[:-1], ent[1:]):
-        s, c, h = spy.loc[t0:t1], cash.loc[t0:t1], sl.loc[t0:t1]
-        v = E * (w * s / s.iloc[0] + (1 - w) * c / c.iloc[0] + k * (h / h.iloc[0] - c / c.iloc[0]))
+        s, c = spy.loc[t0:t1], cash.loc[t0:t1]
+        v = w * s / s.iloc[0] + (1 - w) * c / c.iloc[0]
+        for h_, k_ in parts:
+            h = h_.loc[t0:t1]; v = v + k_ * (h / h.iloc[0] - c / c.iloc[0])
+        v = E * v
         out.loc[t0:t1] = v.values; E = float(v.iloc[-1])
     return out.ffill()
 
@@ -64,22 +69,40 @@ def stats(e):
 
 
 MIX = {"100% SPY": (1.0, 0.0, H_), "80% SPY + 20% T-bills": (0.8, 0.0, H_)}
-for k in (0.5, 1.0, 1.5, 2.0, 3.0):
-    MIX[f"80/20 + H {k:g}x"] = (0.8, k, H_)
-MIX["80/20 + C 1x (for comparison)"] = (0.8, 1.0, C_)
-scan = {}
-for k in np.round(np.arange(0.0, 4.0001, 0.05), 2):
-    e = curve(EQ[H_], 0.8, k); s = metrics.summary(e)
-    scan[k] = dict(cagr=s["cagr"] * 100, maxdd=s["maxdd"] * 100, calmar=s["calmar"])
-SC = pd.DataFrame(scan).T; kb = float(SC.calmar.idxmax())
-MIX[f"80/20 + H {kb:g}x (highest Calmar)"] = (0.8, kb, H_)
+SC, KB = {}, {}
+for tag, sl in (("H", H_), ("C", C_)):
+    for k in (0.5, 1.0, 1.5, 2.0, 3.0):
+        MIX[f"80/20 + {tag} {k:g}x"] = (0.8, k, sl)
+    scan = {}
+    for k in np.round(np.arange(0.0, 4.0001, 0.05), 2):
+        e = curve(EQ[sl], 0.8, k); s = metrics.summary(e)
+        scan[k] = dict(cagr=s["cagr"] * 100, maxdd=s["maxdd"] * 100, calmar=s["calmar"])
+    SC[tag] = pd.DataFrame(scan).T; KB[tag] = float(SC[tag].calmar.idxmax())
+    MIX[f"80/20 + {tag} {KB[tag]:g}x (highest Calmar)"] = (0.8, KB[tag], sl)
+# blends: H and C together (their weak spots differ: H fast crashes, C slow bears and carry)
+BL = {}
+for a in np.arange(0.0, 2.0001, 0.25):
+    for b_ in np.arange(0.0, 2.0001, 0.25):
+        e = curve([(EQ[H_], a), (EQ[C_], b_)], 0.8, 0); s = metrics.summary(e)
+        BL[(a, b_)] = dict(cagr=s["cagr"] * 100, maxdd=s["maxdd"] * 100, calmar=s["calmar"])
+BL = pd.DataFrame(BL).T; BL.index.names = ["H", "C"]
+ab = BL.calmar.idxmax()
+BLENDS = {"80/20 + H 1x + C 1x": (1.0, 1.0), "80/20 + H 1.25x + C 0.75x": (1.25, 0.75), "80/20 + H 1x + C 0.5x": (1.0, 0.5),
+          "80/20 + H 0.5x + C 1x": (0.5, 1.0), "80/20 + H 0.75x + C 0.5x": (0.75, 0.5)}   # the last two fit Reg-T after a shock
+if ab not in BLENDS.values():
+    BLENDS[f"80/20 + H {ab[0]:g}x + C {ab[1]:g}x (highest Calmar)"] = ab
 CUR = {n: curve(EQ[sl], w, k) for n, (w, k, sl) in MIX.items()}
+for n, (a, b_) in BLENDS.items():
+    CUR[n] = curve([(EQ[H_], a), (EQ[C_], b_)], 0.8, 0)
 T = pd.DataFrame({n: stats(e) for n, e in CUR.items()})
-Y = pd.DataFrame({n: metrics.yearly(e) * 100 for n, e in CUR.items() if n in ("100% SPY", "80% SPY + 20% T-bills", "80/20 + H 1x", "80/20 + H 2x")}).T
+Y = pd.DataFrame({n: metrics.yearly(e) * 100 for n, e in CUR.items()
+                  if n in ("100% SPY", "80% SPY + 20% T-bills", "80/20 + H 1x", "80/20 + C 1x", "80/20 + H 1.5x", "80/20 + H 1x + C 1x")}).T
 
 # ------------------------------------------------------------------ margin estimate (Reg-T, at entry)
 MF = RESULTS / "overlay_margin_VOLVUE.csv"
-if args.margin or not MF.exists():
+OLD_M = pd.read_csv(MF, parse_dates=["t0"]) if MF.exists() and not args.margin else pd.DataFrame(columns=["leg"])
+NEED = [g for g in ("A", "F", "PW", "CO", "EV") if g not in set(OLD_M["leg"])]
+if NEED:
     from dispersion.data.volvue import VolVueIV, CACHE_FILE
     from dispersion.signals import build_signals
     iv_long = pd.read_parquet(CACHE_FILE); iv_long["date"] = pd.to_datetime(iv_long["date"])
@@ -89,7 +112,8 @@ if args.margin or not MF.exists():
     LO = ((b < 0.30) & (v < 0.20)).shift(1).fillna(False).astype(bool)
     BASE = dict(cycle="third_friday", dividends=True, fixed_notional=True, equity=1e6, cash_yield=False, costs=config.REALISTIC_SPY,
                 vol_path_marks=True, end="2026-11-20")
-    LEGCFG = {   # H's legs, as in run_convex.py (F) and run_defensive.py (the defensive wings)
+    LEGCFG = {   # the sleeves' legs, as in run_convex.py (F, A) and run_defensive.py (the defensive wings)
+        "A": (dict(singles_scale=0.0, index_legs=(("PPUT", +1, 1.0),), hedge_freq=None), None, uni),
         "F": (dict(singles_structure="put", short_wing_delta=None, single_put_delta=25, single_put_iv_mult=1.05, single_put_skew_fit=(0.006, 0.17),
                    index_legs=(("RXM", +1, 1.0), ("BXMD", +1, 1.0)), hedge_freq="W", hedge_scope="index"), None, uni),
         "PW": (dict(index_legs=(("RXM", +1, 1.0), ("BXMD", +1, 1.0)), singles_structure="put", short_wing_delta=None, single_put_iv_mult=1.05,
@@ -161,12 +185,22 @@ if args.margin or not MF.exists():
         return out
 
     with ProcessPoolExecutor(max_workers=4, mp_context=mp.get_context("fork")) as ex:
-        M = pd.DataFrame([r for rows in ex.map(_months, list(LEGCFG)) for r in rows])
-    M.to_csv(MF, index=False)
+        M = pd.DataFrame([r for rows in ex.map(_months, NEED) for r in rows])
+    pd.concat([OLD_M, M], ignore_index=True).to_csv(MF, index=False)
 M = pd.read_csv(MF, parse_dates=["t0"])
 pv = {c: M.pivot_table(index="t0", columns="leg", values=c, aggfunc="sum").fillna(0.0) for c in ("req", "req_shock", "prem")}
 for c in pv:
-    pv[c]["H total"] = pv[c].sum(axis=1)
+    wings = pv[c][["PW", "CO", "EV"]].sum(axis=1)
+    pv[c]["H total (F + wings)"] = pv[c]["F"] + wings; pv[c]["C total (A + wings)"] = pv[c]["A"] + wings
+    pv[c]["H 1x + C 1x (F + A + 2 x wings)"] = pv[c]["F"] + pv[c]["A"] + 2 * wings
+# margin of each blend, cycle by cycle (H a x + C b x = F a + A b + wings (a + b))
+wsh = pv["req_shock"][["PW", "CO", "EV"]].sum(axis=1)
+BM = pd.DataFrame({(a, b_): [(a * pv["req_shock"]["F"] + b_ * pv["req_shock"]["A"] + (a + b_) * wsh).max()]
+                   for a, b_ in BL.index}).T[0]
+BM.index.names = ["H", "C"]
+CAP = 65.0   # roughly what an 80% SPY + 20% T-bills Reg-T account can carry after a 20% fall (see the README)
+ok = BL[BM.reindex(BL.index) <= CAP]
+ab_ok = ok.calmar.idxmax()
 MS = pd.DataFrame({"requirement: mean": pv["req"].mean(), "median": pv["req"].median(), "95th pct": pv["req"].quantile(0.95),
                    "max": pv["req"].max(), "after a -20% shock: mean": pv["req_shock"].mean(), "shock max": pv["req_shock"].max(),
                    "long premium paid: mean": pv["prem"].mean(), "premium max": pv["prem"].max()})
@@ -178,8 +212,16 @@ with open(RESULTS / "overlay_8020.txt", "w") as f:
     f.write("r = 0.8 r_SPY + 0.2 r_cash + k (r_sleeve - r_cash); daily drawdowns\n\n")
     f.write(T.round(2).to_string() + "\n\n")
     f.write("Yearly, %:\n" + Y.round(1).to_string() + "\n\n")
-    f.write("H size scan (80% SPY): CAGR / maxDD / Calmar by k\n" + SC.iloc[::5].round(2).T.to_string() + "\n\n")
-    f.write("Margin for H at 1x, % of account (Reg-T estimate at each cycle's entry, and after every underlying falls 20% with IV x1.6 and\n"
+    for tag in SC:
+        f.write(f"{tag} size scan (80% SPY): CAGR / maxDD / Calmar by k\n" + SC[tag].iloc[::5].round(2).T.to_string() + "\n\n")
+    f.write("Blends, 80% SPY + 20% T-bills + H a x + C b x (rows a, columns b): Calmar / CAGR / maxDD\n")
+    for c in ("calmar", "cagr", "maxdd"):
+        f.write(BL[c].unstack().round(2).to_string() + "\n\n")
+    f.write("Blends' Reg-T margin after a -20% shock, cycle maximum, % of account (rows H, columns C):\n")
+    f.write(BM.unstack().round(0).to_string() + "\n")
+    f.write(f"Highest Calmar with the shock maximum within {CAP:.0f}%: H {ab_ok[0]:g}x + C {ab_ok[1]:g}x, Calmar "
+            f"{ok.calmar[ab_ok]:.2f}, CAGR {ok.cagr[ab_ok]:.2f}%, maxDD {ok.maxdd[ab_ok]:.2f}%\n\n")
+    f.write("Margin for the sleeves at 1x, % of account (Reg-T estimate at each cycle's entry, and after every underlying falls 20% with IV x1.6 and\n"
             "half the tenor left; hedges get no credit under Reg-T; portfolio margin needs much less). Scale with k.\n"
             + MS.round(1).to_string() + "\n")
 print(open(RESULTS / "overlay_8020.txt").read())

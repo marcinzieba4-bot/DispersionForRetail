@@ -36,7 +36,7 @@ scripts/run_defensive.py defensive variants of the dispersion sleeve's wings (PW
 scripts/run_convex.py    convex (crash-hedge) sleeve candidates, dispersion and correlation trades, sleeves A-I
 scripts/run_corr_payoff.py single-name vs index put payoffs per cycle (does dispersion pay when stocks fall together?)
 scripts/run_sleeve_mix.py SPY / sleeve / T-bill weights under drawdown caps
-scripts/run_overlay_8020.py 80% SPY + 20% T-bills + sleeve H on margin, risk stats and Reg-T margin estimate
+scripts/run_overlay_8020.py 80% SPY + 20% T-bills + sleeve H, C or both on margin, risk stats and Reg-T margin estimate
 scripts/reconcile.py     accounting-convention reconciliation (costs, additive vs compounded, daily vs monthly DD)
 scripts/run_realistic.py most realistic tastytrade cost model, full risk stats across L and account size
 tests/                   16 tests: BS/delta targets, strike picks, sizing, rails, hedge, limit walk, engine accounting
@@ -158,6 +158,10 @@ with SPY ("SPY + sleeve H"), the mix that never lost more than 5% is 15% SPY,
 30% H and 55% T-bills: CAGR 3.1%, Calmar 0.63, against SPY's 0.18. Run on margin
 on top of 80% SPY + 20% T-bills, H at 1x gives CAGR 9.1%, maxDD -30% and
 Calmar 0.30 (80/20 alone: 8.7%, -46%, 0.19), and fits a Reg-T account.
+C instead of H gives the same drawdown (-31%) at 7.5% CAGR, but far
+better fast-crash cover. Both at 1x give Calmar 0.46 (CAGR 7.5%, maxDD -16%)
+on portfolio margin. Under Reg-T the best is H 0.5x + C 1x: Calmar 0.33,
+maxDD -23%.
 
 **Honest expectation** (see the critical review): CAGR 14-16% at Sharpe
 0.9-1.1 with a drawdown near 25-30% at k=1, after the survivorship of a
@@ -2714,13 +2718,14 @@ cap binds first.
   earns 4.0% against H's 4.6%, and at 20% 5.4% against 6.3%. H's carry
   pays off once the cap allows more SPY.
 
-### 80% SPY + 20% T-bills with sleeve H on margin (`results/overlay_8020.txt`)
+### 80% SPY + 20% T-bills with sleeve H, C or both on margin (`results/overlay_8020.txt`)
 
 `scripts/run_overlay_8020.py`. The sleeve takes no capital of its own here. Its
 long options are paid from the T-bills, and its short options are margined
 against the SPY and T-bill holdings: r = 0.8 r_SPY + 0.2 r_cash +
-k (r_H - r_cash). The portfolio is rebalanced every third-Friday cycle, with
-drawdowns on daily marks, 2007-02 .. 2026-11.
+k (r_H - r_cash), and the same with C (PPUT + the defensive wings) or with
+both sleeves at once. The portfolio is rebalanced every third-Friday cycle,
+with drawdowns on daily marks, 2007-02 .. 2026-11.
 
 | portfolio | CAGR | vol | Sharpe over T-bills | maxDD | Calmar | worst month | worst 12 months | CVaR 95% (month) | down-month beta | SPY's 10 worst months, avg |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -2731,7 +2736,17 @@ drawdowns on daily marks, 2007-02 .. 2026-11.
 | 80/20 + H 1.5x | 9.1% | 10.5% | 0.75 | -25.8% | 0.35 | -8.5% | -19.9% | -5.6% | -0.00 | +0.0% |
 | 80/20 + H 2x | 9.0% | 12.3% | 0.64 | -29.3% | 0.31 | -9.2% | -17.9% | -6.0% | -0.26 | +2.6% |
 | 80/20 + H 3x | 8.5% | 17.8% | 0.45 | -45.8% | 0.18 | -12.0% | -24.1% | -7.9% | -0.77 | +7.8% |
-| 80/20 + C 1x, for comparison | 7.5% | 9.6% | 0.65 | -30.7% | 0.25 | -7.4% | -21.3% | -5.6% | 0.22 | -3.6% |
+| 80/20 + C 0.5x | 8.2% | 10.5% | 0.66 | -38.6% | 0.21 | -7.8% | -28.4% | -6.0% | 0.49 | -5.7% |
+| 80/20 + C 1x | 7.5% | 9.6% | 0.65 | -30.7% | 0.25 | -7.4% | -21.3% | -5.6% | 0.22 | -3.6% |
+| 80/20 + C 1.5x | 6.7% | 9.6% | 0.57 | -24.1% | 0.28 | -7.8% | -19.0% | -5.6% | -0.05 | -1.7% |
+| 80/20 + C 1.75x (highest Calmar for C) | 6.2% | 9.9% | 0.50 | -21.6% | 0.29 | -7.9% | -19.3% | -5.6% | -0.18 | -0.7% |
+| 80/20 + C 2x | 5.7% | 10.4% | 0.44 | -21.5% | 0.26 | -8.1% | -19.6% | -5.6% | -0.30 | +0.2% |
+| 80/20 + C 3x | 3.4% | 13.5% | 0.19 | -24.3% | 0.14 | -8.9% | -20.9% | -6.3% | -0.77 | +3.7% |
+| **80/20 + H 1x + C 1x** | **7.5%** | **10.1%** | **0.62** | **-16.4%** | **0.46** | -6.9% | -11.1% | -4.5% | -0.28 | +1.5% |
+| 80/20 + H 1.25x + C 0.75x | 7.9% | 10.4% | 0.63 | -17.6% | 0.45 | -6.7% | -12.2% | -4.6% | -0.28 | +1.8% |
+| 80/20 + H 1x + C 0.5x | 8.4% | 9.5% | 0.74 | -22.0% | 0.38 | -6.5% | -17.1% | -4.6% | -0.02 | -0.5% |
+| 80/20 + H 0.5x + C 1x (best that fits Reg-T) | 7.6% | 9.1% | 0.68 | -22.7% | 0.33 | -7.1% | -14.8% | -4.6% | -0.04 | -1.1% |
+| 80/20 + H 0.75x + C 0.5x (fits Reg-T) | 8.4% | 9.2% | 0.76 | -25.7% | 0.33 | -6.7% | -18.9% | -4.7% | 0.11 | -1.8% |
 
 | portfolio | GFC | Sep-Nov 2008 | Aug 2011 | Q4 2018 | Covid | 2022 | tariffs 2025 |
 |---|---|---|---|---|---|---|---|
@@ -2739,6 +2754,11 @@ drawdowns on daily marks, 2007-02 .. 2026-11.
 | 80/20 + H 1x | -30% | -26% | -4% | -13% | -8% | -12% | -14% |
 | 80/20 + H 1.5x | -21% | -23% | +1% | -12% | +2% | -7% | -13% |
 | 80/20 + H 2x | -11% | -19% | +7% | -11% | +12% | -3% | -13% |
+| 80/20 + C 1x | -31% | -10% | -4% | -10% | -7% | -16% | -9% |
+| 80/20 + C 1.5x | -23% | +3% | +1% | -8% | +4% | -14% | -5% |
+| 80/20 + C 2x | -14% | +16% | +6% | -5% | +14% | -12% | -2% |
+| **80/20 + H 1x + C 1x** | **-11%** | **-2%** | **+7%** | **-8%** | **+13%** | **-7%** | **-8%** |
+| 80/20 + H 0.5x + C 1x | -22% | -6% | +1% | -9% | +3% | -12% | -8% |
 
 * **H adds return as well as protection.** At 1x it lifts the 80/20's
   CAGR from 8.7% to 9.1% while cutting vol to 9.7% and the drawdown from
@@ -2767,6 +2787,45 @@ drawdowns on daily marks, 2007-02 .. 2026-11.
   after a 20% fall. So 1x fits Reg-T even in the stress. From 1.5x the
   worst cycles would exceed it and need portfolio margin, which is much
   lower for hedged index positions.
+
+**H against C, on the same 80/20 base.**
+
+* **At 1x, the drawdown is the same (-30% vs -31%), but H earns 1.6%/yr
+  more** (9.1% vs 7.5%). Calmar is 0.30 vs 0.25 and Sharpe 0.80 vs 0.65.
+  C's PPUT costs its premium every month; H's short XSP put pays for its
+  single-name puts.
+* **They lose in different crashes.** C protects in the fast ones:
+  Sep-Nov 2008 -10% vs -26%, the 2025 tariff drop -9% vs -14%, Q4 2018 -10%
+  vs -13%. There, H's delta-hedged short XSP put gives back what the single
+  names make, while C's index put just pays. H protects in the slow ones:
+  2022 -12% vs -16% (-7.6% vs -14.5% for the calendar year), 2011 +6.6% vs
+  +0.2%, 2015 +3.6% vs -3.0%. There, the puts expire worthless each month,
+  and only H earns carry.
+* **Scaling up favours C in crashes and H in Calmar.** C 2x makes money in
+  Sep-Nov 2008 (+16%) and Covid (+14%), but its CAGR falls to 5.7%. C's
+  best Calmar is 0.29 at 1.75x, below H's 0.36 at 1.65x. C 3x is a bad
+  trade (CAGR 3.4%, Calmar 0.14).
+* **Margin: C needs about 40% of H's.** At 1x, C needs 8% of the account
+  at entry (worst 24%) and 9% after the -20% shock (worst 35%). It pays
+  1.2%/month of long premium (worst 6.7%). So C fits Reg-T up to about
+  1.75x (shock worst ~60%), and H only up to about 1x.
+* **Both at once is best: Calmar 0.46, maxDD -16%** (H 1x + C 1x, which is
+  F 1x + PPUT 1x + the wings 2x). The two sleeves cover each other's weak
+  spot, so no crash costs more than -11%: GFC -11%, Sep-Nov 2008 -2%,
+  Covid +13%, 2022 -7%, tariffs -8%. The worst 12 months are -11% (80/20
+  alone: -36%), and 2008 ends at +1.7%. The price is CAGR 7.5% (vs 9.1%
+  for H alone) and flat bull years: 2009 -3.7%, 2019 +9.8%, 2023 +10.4%,
+  2025 +4.4%. Over a grid of 0-2x each, Calmar is at least 0.43 on the
+  ridge H + C ~ 2x with H 0.75-1.25x. It falls off fast once the total goes
+  above 2x, where the bleed takes over.
+* **But the blend needs portfolio margin.** H 1x + C 1x needs about 28%
+  of the account at entry (worst 58%) and up to 94% after the shock, which
+  is above the ~65% an 80/20 Reg-T account has. The best blend that stays
+  within 65% is **H 0.5x + C 1x**: CAGR 7.6%, maxDD -23%, Calmar 0.33,
+  Sep-Nov 2008 -6%, worst 12 months -15%. That is better than either
+  sleeve alone at 1x. H 0.75x + C 0.5x (CAGR 8.4%, maxDD -26%, Calmar
+  0.33) keeps more return. The full margin grid is in
+  `results/overlay_8020.txt`.
 
 ### Are the numbers real? A critical check (read this before trading)
 
