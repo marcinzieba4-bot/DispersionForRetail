@@ -32,6 +32,11 @@ scripts/run_backtest.py  run the variant grid, write results/summary_<TAG>.csv
 scripts/report.py        markdown table vs reference numbers + equity chart
 scripts/risk_report.py   VaR/CVaR, skew, drawdown duration, down-beta, crisis windows, yearly table
 scripts/run_overlay.py   long SPY + sleeve overlay at 1x/3x/5x
+scripts/run_defensive.py defensive variants of the dispersion sleeve's wings (PW / CO / EV)
+scripts/run_convex.py    convex (crash-hedge) sleeve candidates, dispersion and correlation trades, sleeves A-I
+scripts/run_corr_payoff.py single-name vs index put payoffs per cycle (does dispersion pay when stocks fall together?)
+scripts/run_sleeve_mix.py SPY / sleeve / T-bill weights under drawdown caps
+scripts/run_overlay_8020.py 80% SPY + 20% T-bills + sleeve H on margin, risk stats and Reg-T margin estimate
 scripts/reconcile.py     accounting-convention reconciliation (costs, additive vs compounded, daily vs monthly DD)
 scripts/run_realistic.py most realistic tastytrade cost model, full risk stats across L and account size
 tests/                   16 tests: BS/delta targets, strike picks, sizing, rails, hedge, limit walk, engine accounting
@@ -2711,7 +2716,7 @@ cap binds first.
 
 ### 80% SPY + 20% T-bills with sleeve H on margin (`results/overlay_8020.txt`)
 
-`scripts/run_overlay.py`. The sleeve takes no capital of its own here. Its
+`scripts/run_overlay_8020.py`. The sleeve takes no capital of its own here. Its
 long options are paid from the T-bills, and its short options are margined
 against the SPY and T-bill holdings: r = 0.8 r_SPY + 0.2 r_cash +
 k (r_H - r_cash). The portfolio is rebalanced every third-Friday cycle, with
