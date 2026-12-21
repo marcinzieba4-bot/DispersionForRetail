@@ -150,7 +150,9 @@ single names do. Delta-hedging only the XSP leg keeps the single-name crash
 payoff and carries about zero (+1.4%/yr with the wings), but it makes a
 third of the index put's payoff in a fast crash like Sep-Nov 2008. Combined
 with SPY ("SPY + sleeve H"), the mix that never lost more than 5% is 15% SPY,
-30% H and 55% T-bills: CAGR 3.1%, Calmar 0.63, against SPY's 0.18.
+30% H and 55% T-bills: CAGR 3.1%, Calmar 0.63, against SPY's 0.18. Run on margin
+on top of 80% SPY + 20% T-bills, H at 1x gives CAGR 9.1%, maxDD -30% and
+Calmar 0.30 (80/20 alone: 8.7%, -46%, 0.19), and fits a Reg-T account.
 
 **Honest expectation** (see the critical review): CAGR 14-16% at Sharpe
 0.9-1.1 with a drawdown near 25-30% at k=1, after the survivorship of a
@@ -2706,6 +2708,60 @@ cap binds first.
   C earns the same 2.9-3.1% (with more SPY: 23% SPY + 46% C). At 10% it
   earns 4.0% against H's 4.6%, and at 20% 5.4% against 6.3%. H's carry
   pays off once the cap allows more SPY.
+
+### 80% SPY + 20% T-bills with sleeve H on margin (`results/overlay_8020.txt`)
+
+`scripts/run_overlay.py`. The sleeve takes no capital of its own here. Its
+long options are paid from the T-bills, and its short options are margined
+against the SPY and T-bill holdings: r = 0.8 r_SPY + 0.2 r_cash +
+k (r_H - r_cash). The portfolio is rebalanced every third-Friday cycle, with
+drawdowns on daily marks, 2007-02 .. 2026-11.
+
+| portfolio | CAGR | vol | Sharpe over T-bills | maxDD | Calmar | worst month | worst 12 months | CVaR 95% (month) | down-month beta | SPY's 10 worst months, avg |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 100% SPY | 10.2% | 15.5% | 0.61 | -55.2% | 0.18 | -16.5% | -43.4% | -9.8% | 1.00 | -10.1% |
+| 80% SPY + 20% T-bills | 8.7% | 12.3% | 0.62 | -46.3% | 0.19 | -12.8% | -35.6% | -7.7% | 0.79 | -8.0% |
+| 80/20 + H 0.5x | 9.0% | 10.4% | 0.74 | -38.7% | 0.23 | -10.5% | -29.4% | -6.3% | 0.52 | -5.3% |
+| **80/20 + H 1x** | **9.1%** | **9.7%** | **0.80** | **-30.2%** | **0.30** | -8.1% | -23.5% | -5.8% | 0.26 | -2.6% |
+| 80/20 + H 1.5x | 9.1% | 10.5% | 0.75 | -25.8% | 0.35 | -8.5% | -19.9% | -5.6% | -0.00 | +0.0% |
+| 80/20 + H 2x | 9.0% | 12.3% | 0.64 | -29.3% | 0.31 | -9.2% | -17.9% | -6.0% | -0.26 | +2.6% |
+| 80/20 + H 3x | 8.5% | 17.8% | 0.45 | -45.8% | 0.18 | -12.0% | -24.1% | -7.9% | -0.77 | +7.8% |
+| 80/20 + C 1x, for comparison | 7.5% | 9.6% | 0.65 | -30.7% | 0.25 | -7.4% | -21.3% | -5.6% | 0.22 | -3.6% |
+
+| portfolio | GFC | Sep-Nov 2008 | Aug 2011 | Q4 2018 | Covid | 2022 | tariffs 2025 |
+|---|---|---|---|---|---|---|---|
+| 80% SPY + 20% T-bills | -46% | -32% | -14% | -16% | -27% | -20% | -15% |
+| 80/20 + H 1x | -30% | -26% | -4% | -13% | -8% | -12% | -14% |
+| 80/20 + H 1.5x | -21% | -23% | +1% | -12% | +2% | -7% | -13% |
+| 80/20 + H 2x | -11% | -19% | +7% | -11% | +12% | -3% | -13% |
+
+* **H adds return as well as protection.** At 1x it lifts the 80/20's
+  CAGR from 8.7% to 9.1% while cutting vol to 9.7% and the drawdown from
+  -46% to -30%. Calmar rises from 0.19 to 0.30 and Sharpe from 0.62 to
+  0.80. The monthly rebalance sells the sleeve's crash gains into cheap
+  SPY. Calmar peaks at 1.5-1.65x (0.35-0.36, maxDD -25%). Beyond 2x,
+  H's bull-market bleed becomes the drawdown (2008-09 -> 2010-07).
+* **It protects in slow and gap-free crashes, not in fast ones.** Covid
+  -8% instead of -27%, 2022 -12% instead of -20%, Aug 2011 -4% instead of
+  -14%. Sep-Nov 2008, Q4 2018 and the 2025 tariff drop hardly change
+  (-26% vs -32%, -13% vs -16%, -14% vs -15%): there the delta-hedged short
+  XSP put gives back most of what the single-name puts make. That is the
+  price of H's carry; C 1x cuts Sep-Nov 2008 to -10% but earns 1.6%/yr
+  less.
+* The cost shows in bull years: 2009 +9.7% vs +21.0%, 2019 +16.7% vs
+  +25.0%, 2023 +14.6% vs +21.8%, 2025 +7.2% vs +15.2%. It pays back in
+  2008 (-16.5% vs -29.6%), 2020 (+42.5% vs +16.5%) and 2026 so far (+14.0%
+  vs +2.4%).
+* **Margin.** These are Reg-T estimates from the engine's legs, per cycle,
+  for H at 1x (scale with k). The short legs need about 20% of the account
+  at entry (median 22%, worst cycle 35%). After every underlying falls 20%
+  with IV up 60%, they need about 35% (worst 59%). Hedges get no credit
+  under Reg-T. Long premium paid from the T-bills averages 2.6% of the
+  account a month (up to 9.5% in crises). An 80/20 account has about 60%
+  of Reg-T capacity at entry (half the SPY plus the T-bills), and about 65%
+  after a 20% fall. So 1x fits Reg-T even in the stress. From 1.5x the
+  worst cycles would exceed it and need portfolio margin, which is much
+  lower for hedged index positions.
 
 ### Are the numbers real? A critical check (read this before trading)
 
