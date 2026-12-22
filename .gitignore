@@ -11,3 +11,6 @@ results/*.log
 results/overlay_equity_*.csv
 results/realistic_equity_*.csv
 results/real_index_leg_equity_*.csv
+
+# trade tickets from scripts/trade_list_hc.py (personal trading records)
+results/trade_lists/

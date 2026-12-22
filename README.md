@@ -38,6 +38,7 @@ scripts/run_corr_payoff.py single-name vs index put payoffs per cycle (does disp
 scripts/run_sleeve_mix.py SPY / sleeve / T-bill weights under drawdown caps
 scripts/run_overlay_8020.py 80% SPY + 20% T-bills + sleeve H, C or both on margin, risk stats and Reg-T margin estimate
 scripts/run_target_hc.py    the target (80/20 + H 1x + C 1x): hindsight check of the weights, whole contracts by account size
+scripts/trade_list_hc.py    the target's orders for a cycle (from the engine, whole contracts) and its weekly hedge targets
 scripts/reconcile.py     accounting-convention reconciliation (costs, additive vs compounded, daily vs monthly DD)
 scripts/run_realistic.py most realistic tastytrade cost model, full risk stats across L and account size
 tests/                   16 tests: BS/delta targets, strike picks, sizing, rails, hedge, limit walk, engine accounting
@@ -2876,11 +2877,17 @@ more than twice its target notional):
 | $2M | 7.7% | 10.1% | 0.63 | -16.0% | 0.48 | +2.2% | +49.0% | -8.2% | 29.5 / 29.5 / 29.1 / 10.8 |
 
 * **From about $500k the real portfolio matches the model.**
-* **Below that, single names drop out while the short XSP put keeps its
-  full size.** The book turns net short index puts, and 2022 shows it:
-  -16.5% at $150k against -8.1% in the model. A smaller account should
-  size the short XSP put to the single-name notional it actually holds
-  (not tested), or trade fewer and cheaper names.
+* **Below that, the book gets lumpy.** The expensive names drop out (one
+  contract is more than twice their target). The rest hold one or two
+  contracts, up to twice their target. The XSP legs, which the engine
+  sizes to the stock puts actually held, round to whole contracts. The
+  short index side and the long single-name side then match poorly, and
+  2022 shows it: -16.5% at $150k against -8.1% in the model. Trading fewer,
+  cheaper names might help (not tested).
+* **At today's share prices the threshold is higher.** The trade list for
+  the cycle from 2026-12-15 holds F puts on 15 of the 30 names at $500k,
+  24 at $750k, 25 at $1M and 28 at $2M. The historical average at $500k
+  was 27. Read the $500k row as about $1M today.
 * Portfolio margin is not optional. Under Reg-T the blend would need up
   to 94% of the account after a -20% shock (see the section above).
 * The engine re-runs reproduce the stored legs (F and PPUT exactly; the
@@ -2902,6 +2909,41 @@ fraction). With SPY near $689, one XSP contract is about $69k of notional.
    low-correlation calm months. EV (short event straddles), in every month
    that is not low-correlation.
 5. Hold to expiry, then repeat.
+
+**The trade list** (`scripts/trade_list_hc.py`). It builds the cycle's
+legs with the backtest engine itself (`Backtest._open_month` on the entry
+day, the target's settings, whole contracts at the account size), so the
+strikes, gates and sizes are the ones the backtest traded. It turns them
+into orders: stock options at the raw strike, index legs as XSP (moneyness
+x the XSP level). It also prints the core SPY and T-bill holdings.
+
+```bash
+python scripts/trade_list_hc.py --equity 1000000 --xsp 692.40 --refresh
+```
+
+On the entry day (a third Friday, after the close) this prints the
+orders and saves a ticket, `results/trade_lists/hc_<entry>_<equity>.csv`.
+`--refresh` updates prices (yfinance) and IVs (alphaquery) first. The
+script refuses data that ends more than three days before the entry,
+unless you pass `--allow-stale` for a preview. Then, on the 5th, 10th and
+15th trading day of the cycle:
+
+```bash
+python scripts/trade_list_hc.py --hedge results/trade_lists/hc_2027-01-15_1000000.csv --refresh
+```
+
+This prints the target SPY holding (core plus each sleeve's hedge) and,
+when PW or CO is on, a target share count for each hedged stock. If your
+fills differ, edit the ticket's `contracts` column first. Model prices use
+the engine's IV, with index legs at ATM IV and no skew. They are a sanity
+check, not limits: pick the listed strike nearest the model strike and
+work at the live mid. `tests/test_trade_list.py` checks the XSP mapping of
+the Cboe legs and the hedge against the engine's formula.
+
+RXM + BXMD, which the backtest priced from real Cboe index values, is
+three XSP options: a short 25d put, a short 30d call and a long 25d call.
+The call pair is a small bear call spread. Trade all three to match the
+backtest.
 
 ### Are the numbers real? A critical check (read this before trading)
 
