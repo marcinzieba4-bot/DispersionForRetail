@@ -37,6 +37,7 @@ scripts/run_convex.py    convex (crash-hedge) sleeve candidates, dispersion and 
 scripts/run_corr_payoff.py single-name vs index put payoffs per cycle (does dispersion pay when stocks fall together?)
 scripts/run_sleeve_mix.py SPY / sleeve / T-bill weights under drawdown caps
 scripts/run_overlay_8020.py 80% SPY + 20% T-bills + sleeve H, C or both on margin, risk stats and Reg-T margin estimate
+scripts/run_target_hc.py    the target (80/20 + H 1x + C 1x): hindsight check of the weights, whole contracts by account size
 scripts/reconcile.py     accounting-convention reconciliation (costs, additive vs compounded, daily vs monthly DD)
 scripts/run_realistic.py most realistic tastytrade cost model, full risk stats across L and account size
 tests/                   16 tests: BS/delta targets, strike picks, sizing, rails, hedge, limit walk, engine accounting
@@ -161,7 +162,9 @@ Calmar 0.30 (80/20 alone: 8.7%, -46%, 0.19), and fits a Reg-T account.
 C instead of H gives the same drawdown (-31%) at 7.5% CAGR, but far
 better fast-crash cover. Both at 1x give Calmar 0.46 (CAGR 7.5%, maxDD -16%)
 on portfolio margin. Under Reg-T the best is H 0.5x + C 1x: Calmar 0.33,
-maxDD -23%.
+maxDD -23%. **H 1x + C 1x is the chosen target.** Its edge over H alone
+comes almost all from 2008 (insurance, about 1.5%/yr in ordinary years).
+It behaves like the model only from about a $500k portfolio-margin account.
 
 **Honest expectation** (see the critical review): CAGR 14-16% at Sharpe
 0.9-1.1 with a drawdown near 25-30% at k=1, after the survivorship of a
@@ -2826,6 +2829,79 @@ with drawdowns on daily marks, 2007-02 .. 2026-11.
   sleeve alone at 1x. H 0.75x + C 0.5x (CAGR 8.4%, maxDD -26%, Calmar
   0.33) keeps more return. The full margin grid is in
   `results/overlay_8020.txt`.
+
+### The target portfolio: 80% SPY + 20% T-bills + H 1x + C 1x (`results/target_hc.txt`)
+
+`scripts/run_target_hc.py`. This is the chosen target (December 2026). H 1x
++ C 1x is F 1x + PPUT 1x + the defensive wings 2x, all on the account's
+notional and on portfolio margin. Two checks before trading it.
+
+**Was 1x + 1x picked with hindsight?** Partly. Pick the H/C weights by
+Calmar in one half of the history, then test them in the other:
+
+| weights picked on | best weights there | tested on | picked weights | H 1x + C 1x | H 1x | C 1x | 80/20 alone |
+|---|---|---|---|---|---|---|---|
+| 2007-16 | H 1.25x + C 0.5x | 2017-26, Calmar | 0.81 | 0.82 | 0.86 | 0.66 | 0.43 |
+| 2017-26 | H 0.75x + C 0.75x | 2007-16, Calmar | 0.19 | 0.22 | 0.18 | 0.14 | 0.12 |
+
+| 5-year block, CAGR / maxDD | 2007-11 | 2012-16 | 2017-21 | 2022-26 |
+|---|---|---|---|---|
+| 80/20 alone | -0.0% / -46.3% | 11.4% / -10.4% | 15.1% / -27.2% | 8.4% / -19.7% |
+| H 1x | 0.6% / -30.2% | 9.9% / -10.2% | 17.5% / -15.2% | 8.5% / -14.1% |
+| C 1x | 0.5% / -30.7% | 7.7% / -11.8% | 14.3% / -10.3% | 7.5% / -16.5% |
+| **H 1x + C 1x** | 0.7% / **-16.4%** | 6.2% / -11.8% | 15.6% / -14.1% | 7.4% / -13.8% |
+
+* **The region is stable.** H 0.75-1.25x with C 0.5-1x is near the top
+  in both halves. 1x + 1x ranks third in 2007-16 (0.22 vs 0.23). In each
+  test half it does as well as or better than the weights picked in the
+  other.
+* **Its edge over H alone comes from one episode, the GFC.** In 2007-11
+  it cut the drawdown from -30% to -16%. In 2017-26 its drawdown was -14%
+  against -15% for H, at 1.5%/yr less CAGR (11.6% vs 13.0%). In 2012-16
+  it made 6.2%/yr against 9.9% for H and 11.4% for 80/20. So adding C to H
+  is insurance against a 2008-style fast crash, and it costs about
+  1.5%/yr in ordinary years.
+
+**What account size does it need?** Every leg was re-run with whole
+contracts (100 shares an option; a name is skipped when one contract is
+more than twice its target notional):
+
+| account | CAGR | vol | Sharpe | maxDD | Calmar | 2008 | 2020 | 2022 | names held per cycle (F / PW / CO / EV) |
+|---|---|---|---|---|---|---|---|---|---|
+| continuous model | 7.5% | 10.1% | 0.62 | -16.4% | 0.46 | +1.7% | +48.6% | -8.1% | 29.5 / 29.5 / 29.1 / 10.8 |
+| $150k | 6.7% | 9.6% | 0.57 | -20.0% | 0.33 | -3.5% | +41.9% | -16.5% | 19.1 / 23.2 / 19.7 / 6.9 |
+| $250k | 7.1% | 9.7% | 0.60 | -19.2% | 0.37 | -1.0% | +41.6% | -13.0% | 23.4 / 26.2 / 23.8 / 8.4 |
+| **$500k** | **7.6%** | 9.9% | 0.63 | **-16.7%** | **0.45** | +1.9% | +46.0% | -8.7% | 26.9 / 28.5 / 27.9 / 9.8 |
+| $1M | 7.6% | 10.2% | 0.62 | -16.1% | 0.47 | +2.4% | +49.0% | -7.0% | 28.9 / 29.3 / 29.1 / 10.5 |
+| $2M | 7.7% | 10.1% | 0.63 | -16.0% | 0.48 | +2.2% | +49.0% | -8.2% | 29.5 / 29.5 / 29.1 / 10.8 |
+
+* **From about $500k the real portfolio matches the model.**
+* **Below that, single names drop out while the short XSP put keeps its
+  full size.** The book turns net short index puts, and 2022 shows it:
+  -16.5% at $150k against -8.1% in the model. A smaller account should
+  size the short XSP put to the single-name notional it actually holds
+  (not tested), or trade fewer and cheaper names.
+* Portfolio margin is not optional. Under Reg-T the blend would need up
+  to 94% of the account after a -20% shock (see the section above).
+* The engine re-runs reproduce the stored legs (F and PPUT exactly; the
+  wings at 2x within 0.01 per $1 over 20 years).
+
+**What it holds, each third-Friday cycle** (next entry 2027-01-15, expiry
+2027-02-19). 1x = 0.9 x the account in notional (the engine's book
+fraction). With SPY near $689, one XSP contract is about $69k of notional.
+
+1. Rebalance to 80% SPY and 20% T-bills.
+2. F: buy 25-delta puts on the 30 most liquid names, each 1/30 of 0.9 x
+   the account. Sell XSP 25-delta puts for 0.9 x the account (about 6-7
+   contracts per $500k), and delta-hedge only those with SPY, weekly.
+3. C's put: buy XSP 5%-OTM puts for 0.9 x the account (about 6-7
+   contracts per $500k).
+4. The defensive wings at 2x, each on its own gate. PW, in
+   high-correlation months: single-name 25d puts against a short XSP 25d
+   put, sized by the 2-year median SPY IV over today's IV (0.25-1). CO, in
+   low-correlation calm months. EV (short event straddles), in every month
+   that is not low-correlation.
+5. Hold to expiry, then repeat.
 
 ### Are the numbers real? A critical check (read this before trading)
 
